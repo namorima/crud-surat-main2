@@ -49,22 +49,31 @@ export type Kpi = {
   sub?: string
 }
 
+/** One headline number; a tile of the Dashboard's bento grid. */
+export function KpiTile({ kpi: k, className }: { kpi: Kpi; className?: string }) {
+  return (
+    <div
+      className={cx(
+        "flex min-w-0 flex-col gap-1.5 rounded-2xl border border-border-table bg-background-primary-default p-3 shadow-xs sm:rounded-3xl sm:p-4",
+        className,
+      )}
+    >
+      <div className="flex items-center gap-1.5 text-text-secondary">
+        <k.icon className="size-4 shrink-0" aria-hidden />
+        <span className="truncate text-caption-1-medium">{k.label}</span>
+      </div>
+      <span className="truncate text-title-3-semibold text-text-primary sm:text-title-2-semibold">{k.value}</span>
+      {k.sub && <span className="truncate text-caption-1-regular text-text-tertiary">{k.sub}</span>}
+    </div>
+  )
+}
+
 /** Headline numbers: two per row on phones, four from `lg`. */
 export function KpiGrid({ items }: { items: Kpi[] }) {
   return (
     <div className="motion-stagger grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
       {items.map((k) => (
-        <div
-          key={k.label}
-          className="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-border-table bg-background-primary-default p-3 shadow-xs sm:rounded-3xl sm:p-4"
-        >
-          <div className="flex items-center gap-1.5 text-text-secondary">
-            <k.icon className="size-4 shrink-0" aria-hidden />
-            <span className="truncate text-caption-1-medium">{k.label}</span>
-          </div>
-          <span className="truncate text-title-3-semibold text-text-primary sm:text-title-2-semibold">{k.value}</span>
-          {k.sub && <span className="truncate text-caption-1-regular text-text-tertiary">{k.sub}</span>}
-        </div>
+        <KpiTile key={k.label} kpi={k} />
       ))}
     </div>
   )
