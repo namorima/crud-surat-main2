@@ -23,6 +23,7 @@ import { Button } from "@/components/base/buttons/button"
 import { RowActions } from "@/components/dashboard/row-actions"
 import { FormField, dialogBodyClass, dialogFooterClass, dialogFrameClass, dialogHeaderClass } from "@/components/dashboard/form-field"
 import { PartBadge } from "@/components/tetapan/part-badge"
+import { IconTip } from "@/components/shared/icon-tip"
 import { BulkTableDialog, type BulkColumn } from "@/components/tetapan/BulkTableDialog"
 import { DEFAULT_WARNA, LOCKER_WARNA } from "@/lib/locker-input"
 import { cx } from "@/utils/cx"
@@ -221,9 +222,9 @@ export function LockerManager({
         </div>
         {canEdit && (
           <div className="flex shrink-0 gap-2 self-start">
-            <Button size="small" variant="secondary" leadingIcon={RiTableLine} onClick={() => setBulkOpen(true)} title="Tambah banyak locker sekali gus (tampal dari Excel)">
-              Mod Jadual
-            </Button>
+            <IconTip label="Mod Jadual">
+              <Button size="small" variant="secondary" iconOnly leadingIcon={RiTableLine} onClick={() => setBulkOpen(true)} aria-label="Mod Jadual" />
+            </IconTip>
             <Button size="small" leadingIcon={RiAddLine} onClick={openAdd}>
               Tambah Locker
             </Button>
