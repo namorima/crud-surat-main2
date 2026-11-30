@@ -3,7 +3,9 @@
 import type React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { RiAddLine, RiDeleteBinLine, RiEditLine, RiLoader4Line, RiSearchLine } from "@remixicon/react"
+import { RiAddLine, RiDeleteBinLine, RiEditLine, RiLoader4Line, RiSearchLine, RiTableLine } from "@remixicon/react"
+import { IconTip } from "@/components/shared/icon-tip"
+import { BulkTableDialog } from "@/components/tetapan/BulkTableDialog"
 import type { Kontraktor, KontraktorInput } from "@/types/kontraktor"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -53,6 +55,7 @@ export function KontraktorManager({ canEdit }: { canEdit: boolean }) {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Kontraktor | null>(null)
   const [deleting, setDeleting] = useState<Kontraktor | null>(null)
+  const [bulkOpen, setBulkOpen] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -120,10 +123,31 @@ export function KontraktorManager({ canEdit }: { canEdit: boolean }) {
           </CardDescription>
         </div>
         {canEdit && (
-          <Button size="sm" onClick={openAdd} className="shrink-0">
-            <RiAddLine />
-            Tambah Kontraktor
-          </Button>
+          <div className="flex shrink-0 gap-2 self-start">
+            <IconTip label="Mod Jadual">
+              <Button size="sm" variant="outline" className="size-8 px-0" onClick={() => setBulkOpen(true)} aria-label="Mod Jadual">
+                <RiTableLine />
+              </Button>
+            </IconTip>
+            <Button size="sm" onClick={openAdd}>
+              <RiAddLine />
+              Tambah Kontraktor
+            </Button>
+            <BulkTableDialog
+              open={bulkOpen}
+              onOpenChange={setBulkOpen}
+              title="Tambah Kontraktor · Mod Jadual"
+              endpoint="/api/kontraktor"
+              onSaved={load}
+              columns={[
+                { key: "namaKontraktor", label: "Nama Kontraktor", required: true, width: 260 },
+                { key: "noVendor", label: "No Vendor", width: 130 },
+                { key: "namaAkaun", label: "Nama Akaun", width: 240 },
+                { key: "nomborAkaun", label: "Nombor Akaun", width: 180, toApi: (v) => v.replace(/[^\d-]/g, "") },
+                { key: "jenisBank", label: "Jenis Bank", width: 170, options: BANK_SUGGESTIONS },
+              ]}
+            />
+          </div>
         )}
       </CardHeader>
 

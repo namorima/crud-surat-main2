@@ -3,7 +3,9 @@
 import type React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiLoader4Line, RiRefreshLine, RiSearchLine } from "@remixicon/react"
+import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiLoader4Line, RiRefreshLine, RiSearchLine, RiTableLine } from "@remixicon/react"
+import { IconTip } from "@/components/shared/icon-tip"
+import { BulkTableDialog, toIsoDate } from "@/components/tetapan/BulkTableDialog"
 import type { Kontrak, KontrakInput, KontrakStatus } from "@/types/kontrak"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -215,6 +217,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
     }
   }
   const [syncing, setSyncing] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -399,14 +402,52 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
         </div>
         {canEdit && (
           <div className="flex shrink-0 gap-2">
-            <Button variant="outline" size="sm" onClick={syncAll} disabled={syncing} title="Salin semula nama kontraktor ke semua rekod bayaran">
-              {syncing ? <RiLoader4Line className="animate-spin" /> : <RiRefreshLine />}
-              <span className="hidden sm:inline">Kemas kini Bayaran</span>
+            <IconTip label="Kemas kini Bayaran: salin semula nama kontraktor ke semua rekod bayaran">
+              <Button variant="outline" size="sm" className="size-8 px-0" onClick={syncAll} disabled={syncing} aria-label="Kemas kini Bayaran">
+                {syncing ? <RiLoader4Line className="animate-spin" /> : <RiRefreshLine />}
+              </Button>
+            </IconTip>
+            <IconTip label="Mod Jadual">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                loadKawasanNames()
+                loadKontraktorNames()
+                setBulkOpen(true)
+              }}
+              className="size-8 px-0"
+              aria-label="Mod Jadual"
+            >
+              <RiTableLine />
             </Button>
+            </IconTip>
             <Button size="sm" onClick={openAdd}>
               <RiAddLine />
               Tambah Kontrak
             </Button>
+            <BulkTableDialog
+              open={bulkOpen}
+              onOpenChange={setBulkOpen}
+              title="Tambah Kontrak · Mod Jadual"
+              description="Salin lajur dari Excel (Ctrl+C), klik sel pertama dan tampal (Ctrl+V). Tarikh boleh DD/MM/YYYY; nilai boleh dengan RM dan koma. Status kosong = AKTIF."
+              endpoint="/api/kontrak"
+              onSaved={load}
+              columns={[
+                { key: "kawasan", label: "Kawasan", required: true, width: 170, options: kawasanNames },
+                { key: "noKontrak", label: "No Kontrak", required: true, width: 150 },
+                { key: "kategori", label: "Kategori", width: 150, options: KONTRAK_KATEGORI },
+                { key: "jenisKerja", label: "Jenis Kerja", width: 190, options: JENIS_KERJA },
+                { key: "namaKontraktor", label: "Nama Kontraktor", width: 230, options: kontraktorNames },
+                { key: "kerja", label: "Kerja", width: 260 },
+                { key: "tarikhMula", label: "Tarikh Mula", width: 130, placeholder: "DD/MM/YYYY", toApi: toIsoDate },
+                { key: "tarikhAkhir", label: "Tarikh Akhir", width: 130, placeholder: "DD/MM/YYYY", toApi: toIsoDate },
+                { key: "nilaiKontrak", label: "Nilai Kontrak (RM)", width: 150 },
+                { key: "wcp", label: "WCP (RM)", width: 130 },
+                { key: "noPo", label: "No PO", width: 140 },
+                { key: "status", label: "Status", width: 130, options: KONTRAK_STATUS },
+              ]}
+            />
           </div>
         )}
       </CardHeader>

@@ -3,7 +3,7 @@
 import type React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { RiAddLine, RiCheckLine, RiDeleteBinLine, RiEditLine, RiLoader4Line, RiSearchLine } from "@remixicon/react"
+import { RiAddLine, RiCheckLine, RiDeleteBinLine, RiEditLine, RiLoader4Line, RiSearchLine, RiTableLine } from "@remixicon/react"
 import type { Locker, LockerInput } from "@/types/locker"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -23,6 +23,8 @@ import { Button } from "@/components/base/buttons/button"
 import { RowActions } from "@/components/dashboard/row-actions"
 import { FormField, dialogBodyClass, dialogFooterClass, dialogFrameClass, dialogHeaderClass } from "@/components/dashboard/form-field"
 import { PartBadge } from "@/components/tetapan/part-badge"
+import { IconTip } from "@/components/shared/icon-tip"
+import { BulkTableDialog, type BulkColumn } from "@/components/tetapan/BulkTableDialog"
 import { DEFAULT_WARNA, LOCKER_WARNA } from "@/lib/locker-input"
 import { cx } from "@/utils/cx"
 
@@ -60,6 +62,9 @@ export function LockerManager({
   const empty: LockerInput = { unit: canViewAll ? "" : userUnit, part: "", noLocker: "", warna: DEFAULT_WARNA }
 
   const [items, setItems] = useState<Locker[]>([])
+  // Mod Jadual (bulk add); reloadKey re-reads the list after it saves
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [loading, setLoading] = useState(true)
   const [units, setUnits] = useState<string[]>([])
   const [query, setQuery] = useState("")
@@ -87,7 +92,7 @@ export function LockerManager({
       }
     }
     load()
-  }, [])
+  }, [reloadKey])
 
   useEffect(() => {
     if (!canViewAll) return
@@ -216,9 +221,28 @@ export function LockerManager({
           </CardDescription>
         </div>
         {canEdit && (
-          <Button size="small" leadingIcon={RiAddLine} onClick={openAdd} className="shrink-0 self-start">
-            Tambah Locker
-          </Button>
+          <div className="flex shrink-0 gap-2 self-start">
+            <IconTip label="Mod Jadual">
+              <Button size="small" variant="secondary" iconOnly leadingIcon={RiTableLine} onClick={() => setBulkOpen(true)} aria-label="Mod Jadual" />
+            </IconTip>
+            <Button size="small" leadingIcon={RiAddLine} onClick={openAdd}>
+              Tambah Locker
+            </Button>
+            <BulkTableDialog
+              open={bulkOpen}
+              onOpenChange={setBulkOpen}
+              title="Tambah Locker · Mod Jadual"
+              endpoint="/api/locker"
+              fixed={canViewAll ? undefined : { unit: userUnit }}
+              onSaved={() => setReloadKey((k) => k + 1)}
+              columns={[
+                ...(canViewAll ? [{ key: "unit", label: "Unit", required: true, width: 160, options: units } as BulkColumn] : []),
+                { key: "part", label: "Part", required: true, width: 180, options: [...new Set(items.map((l) => l.part))] },
+                { key: "noLocker", label: "No. Locker", required: true, width: 140 },
+                { key: "warna", label: "Warna (pilihan)", width: 140, placeholder: DEFAULT_WARNA },
+              ]}
+            />
+          </div>
         )}
       </CardHeader>
 

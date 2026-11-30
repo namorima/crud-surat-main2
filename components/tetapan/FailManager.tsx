@@ -13,6 +13,7 @@ import {
   RiForbidLine,
   RiLoader4Line,
   RiSearchLine,
+  RiTableLine,
 } from "@remixicon/react"
 import type { Fail } from "@/types/fail"
 import type { Locker } from "@/types/locker"
@@ -34,6 +35,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/base/buttons/button"
+import { IconTip } from "@/components/shared/icon-tip"
+import { BulkTableDialog, type BulkColumn } from "@/components/tetapan/BulkTableDialog"
 import { PartBadge, partWarna } from "@/components/tetapan/part-badge"
 import { RowActions } from "@/components/dashboard/row-actions"
 import { cx } from "@/utils/cx"
@@ -118,6 +121,9 @@ export function FailManager({
   const empty: FailForm = { part: "", noLocker: "", noFail: "", noRujukanFail: "", pecahan: "", pecahanKecil: "", unit: canViewAll ? "" : userUnit }
 
   const [items, setItems] = useState<Fail[]>([])
+  // Mod Jadual (bulk add); reloadKey re-reads the list after it saves
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [loading, setLoading] = useState(true)
   const [units, setUnits] = useState<string[]>([])
   const [query, setQuery] = useState("")
@@ -148,7 +154,7 @@ export function FailManager({
       }
     }
     load()
-  }, [])
+  }, [reloadKey])
 
   // Part and No. Locker choices, and the Part badge colours (Tetapan → Setup Locker)
   useEffect(() => {
@@ -360,9 +366,31 @@ export function FailManager({
           </CardDescription>
         </div>
         {canEdit && (
-          <Button size="small" leadingIcon={RiAddLine} onClick={openAdd} className="shrink-0 self-start">
-            Tambah Fail
-          </Button>
+          <div className="flex shrink-0 gap-2 self-start">
+            <IconTip label="Mod Jadual">
+              <Button size="small" variant="secondary" iconOnly leadingIcon={RiTableLine} onClick={() => setBulkOpen(true)} aria-label="Mod Jadual" />
+            </IconTip>
+            <Button size="small" leadingIcon={RiAddLine} onClick={openAdd}>
+              Tambah Fail
+            </Button>
+            <BulkTableDialog
+              open={bulkOpen}
+              onOpenChange={setBulkOpen}
+              title="Tambah Fail · Mod Jadual"
+              endpoint="/api/fail"
+              fixed={canViewAll ? undefined : { unit: userUnit }}
+              onSaved={() => setReloadKey((k) => k + 1)}
+              columns={[
+                ...(canViewAll ? [{ key: "unit", label: "Unit", required: true, width: 150, options: units } as BulkColumn] : []),
+                { key: "part", label: "Part", required: true, width: 150, options: [...new Set(lockers.map((l) => l.part))] },
+                { key: "noLocker", label: "No. Locker", required: true, width: 120 },
+                { key: "noFail", label: "No. Fail", required: true, width: 110 },
+                { key: "noRujukanFail", label: "No Rujukan Fail", width: 200, placeholder: "FELCRA/PJ/100-2/3" },
+                { key: "pecahan", label: "Pecahan", width: 200 },
+                { key: "pecahanKecil", label: "Pecahan Kecil", width: 200 },
+              ]}
+            />
+          </div>
         )}
       </CardHeader>
 
