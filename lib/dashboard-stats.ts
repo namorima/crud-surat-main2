@@ -5,7 +5,7 @@ import type { Surat } from "@/types/surat"
 
 export type Period = "12m" | "year" | "all"
 
-export type Row = { label: string; value: number; count?: number }
+export type Row = { label: string; value: number; count?: number; amount?: number }
 
 const DAY = 24 * 60 * 60 * 1000
 const MONTHS = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis"]
@@ -64,6 +64,30 @@ export function monthBuckets(period: Period, now = new Date(), max = 12) {
 
 const monthKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`
 
+/** "2026-11" for a DD/MM/YYYY or YYYY-MM-DD date; "" when unreadable. Used by the Dashboard's Bulan filter. */
+export function monthOf(value: string | null | undefined): string {
+  const d = parseDate(value)
+  return d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` : ""
+}
+
+/** "2026-11" → "Nov 2026" */
+export function monthLabel(key: string): string {
+  const [y, m] = key.split("-").map(Number)
+  return y && m ? `${MONTHS[m - 1]} ${y}` : key
+}
+
+/** The months that have records in the period, newest first (Dashboard → Bulan). */
+export function monthOptions(dates: (string | null | undefined)[], period: Period, now = new Date()): string[] {
+  const start = periodStart(period, now)
+  const keys = new Set<string>()
+  for (const value of dates) {
+    const d = parseDate(value)
+    if (!d || !inPeriod(d, start) || d > now) continue
+    keys.add(monthOf(value))
+  }
+  return [...keys].sort().reverse()
+}
+
 /** Sum (or count) per label, largest first; the tail past `top` folds into "Lain-lain". */
 function groupRows<T>(
   items: T[],
@@ -88,6 +112,31 @@ function groupRows<T>(
       label: `Lain-lain (${rest.length})`,
       value: rest.reduce((s, r) => s + r.value, 0),
       count: rest.reduce((s, r) => s + (r.count ?? 0), 0),
+    },
+  ]
+}
+
+/** Records per label (value = count) with their RM total in `amount`, most records first; the tail folds into "Lain-lain". */
+function withAmounts<T>(items: T[], labelOf: (item: T) => string, amountOf: (item: T) => number, top = 0): Row[] {
+  const map = new Map<string, Row>()
+  for (const item of items) {
+    const label = labelOf(item)
+    const row = map.get(label) ?? { label, value: 0, count: 0, amount: 0 }
+    row.value += 1
+    row.count = row.value
+    row.amount = (row.amount ?? 0) + amountOf(item)
+    map.set(label, row)
+  }
+  const rows = [...map.values()].sort((a, b) => b.value - a.value || (b.amount ?? 0) - (a.amount ?? 0))
+  if (!top || rows.length <= top) return rows
+  const rest = rows.slice(top)
+  return [
+    ...rows.slice(0, top),
+    {
+      label: `Lain-lain (${rest.length})`,
+      value: rest.reduce((s, r) => s + r.value, 0),
+      count: rest.reduce((s, r) => s + (r.count ?? 0), 0),
+      amount: rest.reduce((s, r) => s + (r.amount ?? 0), 0),
     },
   ]
 }
@@ -174,6 +223,9 @@ export function bayaranStats(all: Bayaran[], period: Period, now = new Date()) {
       amount,
       6,
     ),
+    // Penerimaan Bayaran: records received (not batal) per no kontrak / kategori; value = records, amount = RM
+    penerimaanKontrak: withAmounts(active, (b) => (b.noKontrak || "").trim().toUpperCase() || "Tanpa No Kontrak", amount, 8),
+    penerimaanKategori: withAmounts(active, (b) => clean(b.kategori, "Tiada kategori"), amount, 8),
     unpaidByPenerima: groupRows(unpaid, (b) => clean(b.penerima, "Belum ditetapkan"), amount, 6),
     unpaidAge: ageBuckets(unpaid, (b) => parseDate(b.tarikhTerima), [30, 60, 90], amount, now),
     // From Tarikh Hantar (to Kewangan); records not sent yet are left out
