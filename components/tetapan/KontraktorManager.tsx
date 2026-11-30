@@ -28,7 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { RowActions } from "@/components/dashboard/row-actions"
-import { BANK_SUGGESTIONS } from "@/lib/kontraktor-input"
+import { BANK_SUGGESTIONS, formatNomborAkaun } from "@/lib/kontraktor-input"
 
 const EMPTY: KontraktorInput = { namaKontraktor: "", noVendor: "", namaAkaun: "", nomborAkaun: "", jenisBank: "" }
 
@@ -175,7 +175,7 @@ export function KontraktorManager({ canEdit }: { canEdit: boolean }) {
                         <td className="text-body-semibold">{item.namaKontraktor}</td>
                         <td className="tabular-nums">{item.noVendor || <Dash />}</td>
                         <td>{item.namaAkaun || <Dash />}</td>
-                        <td className="tabular-nums">{item.nomborAkaun || <Dash />}</td>
+                        <td className="tabular-nums">{formatNomborAkaun(item.nomborAkaun) || <Dash />}</td>
                         <td className="text-text-secondary">{item.jenisBank || <Dash />}</td>
                         {canEdit && (
                           <td className="text-end">
@@ -198,7 +198,7 @@ export function KontraktorManager({ canEdit }: { canEdit: boolean }) {
                     {item.noVendor && <span className="text-caption-1-regular text-text-tertiary">Vendor: {item.noVendor}</span>}
                     {(item.nomborAkaun || item.jenisBank) && (
                       <span className="text-body-regular text-text-secondary tabular-nums">
-                        {[item.jenisBank, item.nomborAkaun].filter(Boolean).join(" · ")}
+                        {[item.jenisBank, formatNomborAkaun(item.nomborAkaun)].filter(Boolean).join(" · ")}
                       </span>
                     )}
                     {item.namaAkaun && <span className="truncate text-caption-1-regular text-text-tertiary">{item.namaAkaun}</span>}
@@ -339,9 +339,10 @@ export function KontraktorFormDialog({
               <Input
                 id="kontraktor-akaun-no"
                 inputMode="numeric"
-                value={form.nomborAkaun}
-                onChange={setField("nomborAkaun")}
-                placeholder="Contoh: 5621-2345-6789"
+                autoComplete="off"
+                value={formatNomborAkaun(form.nomborAkaun)}
+                onChange={(e) => setForm((prev) => ({ ...prev, nomborAkaun: formatNomborAkaun(e.target.value) }))}
+                placeholder="Contoh: 1234 2345 2345"
               />
             </div>
             <div className="grid gap-1.5">

@@ -24,11 +24,17 @@ export function parseKontraktorInput(body: any): KontraktorInput | string {
     namaKontraktor: text(body?.namaKontraktor).toUpperCase(),
     noVendor: text(body?.noVendor).toUpperCase(),
     namaAkaun: text(body?.namaAkaun).toUpperCase(),
-    // Account numbers keep digits and dashes only.
+    // Account numbers keep digits and dashes only (the form groups digits by 4 with spaces, which are dropped here).
     nomborAkaun: text(body?.nomborAkaun).replace(/[^\d-]/g, ""),
     jenisBank: text(body?.jenisBank).toUpperCase(),
   }
   if (!input.namaKontraktor) return "Nama Kontraktor wajib diisi"
   if (text(body?.nomborAkaun) && !input.nomborAkaun) return "Nombor Akaun hanya boleh mengandungi nombor"
   return input
+}
+
+/** Nombor Akaun as typed and shown: digits in groups of 4 ("1234 2345 2345"). Stored as digits only. */
+export function formatNomborAkaun(value: string | null | undefined): string {
+  const digits = String(value ?? "").replace(/\D/g, "")
+  return digits.replace(/(\d{4})(?=\d)/g, "$1 ")
 }
