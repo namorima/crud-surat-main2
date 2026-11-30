@@ -4,42 +4,37 @@ import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import { saveBayaranSeed } from "@/lib/bayaran-seed"
 import type { Bayaran } from "@/types/bayaran"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ChartCard } from "@/components/dashboard/charts"
 import { KontrakDetailDialog, type KontrakInfo } from "@/components/dashboard/kontrak-detail-dialog"
 import { formatRM, kontrakBayaran, type KontrakRow, type Period } from "@/lib/dashboard-stats"
 import { cx } from "@/utils/cx"
 
-const ALL = "__all"
 const SHOWN = 10
-// The chosen filters survive reloads (per browser)
-const KAWASAN_KEY = "dashboard:kontrak:kawasan"
-const KATEGORI_KEY = "dashboard:kontrak:kategori"
 // The kontrak whose detail was open when a Rekod Bayaran was opened from it, so
 // coming back to the Dashboard opens it again (per tab)
 const OPEN_KEY = "dashboard:kontrak:buka"
 
-const readSaved = (key: string) => {
-  try {
-    return localStorage.getItem(key) || ALL
-  } catch {
-    return ALL
-  }
-}
-const save = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value)
-  } catch {}
-}
-
 /**
  * Dashboard → Bayaran: value paid and unpaid per kontrak (kawasan + no kontrak)
- * in the period, filtered by Kawasan and Kategori. When the kontrak has a Nilai
- * Kontrak (Tetapan → Kontrak), the share of it already claimed is shown too.
+ * in the period. `bayaran` is already narrowed by the Dashboard's Kawasan,
+ * Kategori and Bulan filters; the detail dialog shows every bayaran of the
+ * kontrak from `allBayaran`. When the kontrak has a Nilai Kontrak (Tetapan →
+ * Kontrak), the share of it already claimed is shown too.
  */
-export function KontrakChart({ bayaran, period }: { bayaran: Bayaran[]; period: Period }) {
-  const [kawasan, setKawasan] = useState(ALL)
-  const [kategori, setKategori] = useState(ALL)
+export function KontrakChart({
+  bayaran,
+  allBayaran,
+  period,
+  showKawasan = true,
+  className,
+}: {
+  bayaran: Bayaran[]
+  allBayaran: Bayaran[]
+  period: Period
+  /** Off when one kawasan is filtered: every row is that kawasan */
+  showKawasan?: boolean
+  className?: string
+}) {
   const [showAll, setShowAll] = useState(false)
   const [info, setInfo] = useState<Record<string, Record<string, KontrakInfo>>>({})
   // The kontrak whose bayaran are shown in the detail dialog
@@ -52,8 +47,6 @@ export function KontrakChart({ bayaran, period }: { bayaran: Bayaran[]; period: 
   }, [selected, router])
 
   useEffect(() => {
-    setKawasan(readSaved(KAWASAN_KEY))
-    setKategori(readSaved(KATEGORI_KEY))
     // Nilai Kontrak per kawasan and no kontrak; the chart works without it
     fetch("/api/bayaran-form-data")
       .then((res) => (res.ok ? res.json() : null))
@@ -74,19 +67,7 @@ export function KontrakChart({ bayaran, period }: { bayaran: Bayaran[]; period: 
     const row = key ? all.find((r) => r.key === key) : undefined
     if (row) setSelected(row)
   }, [all])
-  const kawasanOptions = useMemo(() => [...new Set(all.map((r) => r.kawasan))].sort(), [all])
-  const kategoriOptions = useMemo(
-    () => [...new Set(all.filter((r) => kawasan === ALL || r.kawasan === kawasan).map((r) => r.kategori))].sort(),
-    [all, kawasan],
-  )
-  // A saved choice that has no rows in this period falls back to all
-  const kawasanShown = kawasan !== ALL && kawasanOptions.includes(kawasan) ? kawasan : ALL
-  const kategoriShown = kategori !== ALL && kategoriOptions.includes(kategori) ? kategori : ALL
-
-  const rows = useMemo(
-    () => all.filter((r) => (kawasanShown === ALL || r.kawasan === kawasanShown) && (kategoriShown === ALL || r.kategori === kategoriShown)),
-    [all, kawasanShown, kategoriShown],
-  )
+  const rows = all
   const shown = showAll ? rows : rows.slice(0, SHOWN)
   const top = Math.max(0, ...rows.map((r) => r.paid + r.unpaid))
   const totals = rows.reduce((t, r) => ({ paid: t.paid + r.paid, unpaid: t.unpaid + r.unpaid }), { paid: 0, unpaid: 0 })
@@ -95,50 +76,9 @@ export function KontrakChart({ bayaran, period }: { bayaran: Bayaran[]; period: 
     <ChartCard
       title="Bayaran mengikut No Kontrak"
       caption="Ikut kawasan; rekod tanpa No Kontrak (cth. Piecerate) dan rekod batal tidak dikira. Klik kontrak untuk butiran bayaran."
+      className={className}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Select
-          value={kawasanShown}
-          onValueChange={(value) => {
-            if (!value) return
-            setKawasan(value)
-            save(KAWASAN_KEY, value)
-            setShowAll(false)
-          }}
-        >
-          <SelectTrigger className="h-8 w-full sm:w-[220px]" aria-label="Tapis kawasan">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Semua kawasan</SelectItem>
-            {kawasanOptions.map((k) => (
-              <SelectItem key={k} value={k}>
-                {k}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={kategoriShown}
-          onValueChange={(value) => {
-            if (!value) return
-            setKategori(value)
-            save(KATEGORI_KEY, value)
-            setShowAll(false)
-          }}
-        >
-          <SelectTrigger className="h-8 w-full sm:w-[180px]" aria-label="Tapis kategori">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Semua kategori</SelectItem>
-            {kategoriOptions.map((k) => (
-              <SelectItem key={k} value={k}>
-                {k}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-caption-1-regular text-text-secondary sm:ms-auto sm:w-auto">
           <Legend color="var(--viz-1)" label={`Sudah dibayar ${formatRM(totals.paid, true)}`} />
           <Legend color="var(--viz-2)" label={`Belum dibayar ${formatRM(totals.unpaid, true)}`} />
@@ -173,7 +113,7 @@ export function KontrakChart({ bayaran, period }: { bayaran: Bayaran[]; period: 
                     <span className="min-w-0">
                       <span className="text-caption-1-semibold text-text-primary">{row.noKontrak}</span>
                       <span className="ms-1.5 text-caption-1-regular text-text-secondary [overflow-wrap:anywhere]">
-                        {[kawasanShown === ALL && row.kawasan, row.kontraktor].filter(Boolean).join(" · ")}
+                        {[showKawasan && row.kawasan, row.kontraktor].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                     <span className="shrink-0 text-right text-caption-1-semibold text-text-primary tabular-nums">
@@ -218,12 +158,12 @@ export function KontrakChart({ bayaran, period }: { bayaran: Bayaran[]; period: 
       )}
       <KontrakDetailDialog
         row={selected}
-        bayaran={bayaran}
+        bayaran={allBayaran}
         info={selected ? info[selected.kawasan]?.[selected.noKontrak] : undefined}
         onClose={() => setSelected(null)}
         onOpenBayaran={(b) => {
           // The Bayaran page shows the record from these rows at once
-          saveBayaranSeed(bayaran)
+          saveBayaranSeed(allBayaran)
           try {
             if (selected) sessionStorage.setItem(OPEN_KEY, selected.key)
           } catch {}
