@@ -4,6 +4,7 @@ import type React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiLoader4Line, RiRefreshLine, RiSearchLine, RiTableLine } from "@remixicon/react"
+import { IconTip } from "@/components/shared/icon-tip"
 import { BulkTableDialog, toIsoDate } from "@/components/tetapan/BulkTableDialog"
 import type { Kontrak, KontrakInput, KontrakStatus } from "@/types/kontrak"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -401,10 +402,12 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
         </div>
         {canEdit && (
           <div className="flex shrink-0 gap-2">
-            <Button variant="outline" size="sm" onClick={syncAll} disabled={syncing} title="Salin semula nama kontraktor ke semua rekod bayaran">
-              {syncing ? <RiLoader4Line className="animate-spin" /> : <RiRefreshLine />}
-              <span className="hidden sm:inline">Kemas kini Bayaran</span>
-            </Button>
+            <IconTip label="Kemas kini Bayaran: salin semula nama kontraktor ke semua rekod bayaran">
+              <Button variant="outline" size="sm" className="size-8 px-0" onClick={syncAll} disabled={syncing} aria-label="Kemas kini Bayaran">
+                {syncing ? <RiLoader4Line className="animate-spin" /> : <RiRefreshLine />}
+              </Button>
+            </IconTip>
+            <IconTip label="Mod Jadual">
             <Button
               size="sm"
               variant="outline"
@@ -413,11 +416,12 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                 loadKontraktorNames()
                 setBulkOpen(true)
               }}
-              title="Tambah banyak kontrak sekali gus (tampal dari Excel)"
+              className="size-8 px-0"
+              aria-label="Mod Jadual"
             >
               <RiTableLine />
-              <span className="hidden sm:inline">Mod Jadual</span>
             </Button>
+            </IconTip>
             <Button size="sm" onClick={openAdd}>
               <RiAddLine />
               Tambah Kontrak

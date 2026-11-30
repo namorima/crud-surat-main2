@@ -35,6 +35,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/base/buttons/button"
+import { IconTip } from "@/components/shared/icon-tip"
 import { BulkTableDialog, type BulkColumn } from "@/components/tetapan/BulkTableDialog"
 import { PartBadge, partWarna } from "@/components/tetapan/part-badge"
 import { RowActions } from "@/components/dashboard/row-actions"
@@ -366,9 +367,9 @@ export function FailManager({
         </div>
         {canEdit && (
           <div className="flex shrink-0 gap-2 self-start">
-            <Button size="small" variant="secondary" leadingIcon={RiTableLine} onClick={() => setBulkOpen(true)} title="Tambah banyak fail sekali gus (tampal dari Excel)">
-              Mod Jadual
-            </Button>
+            <IconTip label="Mod Jadual">
+              <Button size="small" variant="secondary" iconOnly leadingIcon={RiTableLine} onClick={() => setBulkOpen(true)} aria-label="Mod Jadual" />
+            </IconTip>
             <Button size="small" leadingIcon={RiAddLine} onClick={openAdd}>
               Tambah Fail
             </Button>

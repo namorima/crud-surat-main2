@@ -4,6 +4,7 @@ import type React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { RiAddLine, RiDeleteBinLine, RiEditLine, RiLoader4Line, RiSearchLine, RiTableLine } from "@remixicon/react"
+import { IconTip } from "@/components/shared/icon-tip"
 import { BulkTableDialog } from "@/components/tetapan/BulkTableDialog"
 import type { Kontraktor, KontraktorInput } from "@/types/kontraktor"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -123,10 +124,11 @@ export function KontraktorManager({ canEdit }: { canEdit: boolean }) {
         </div>
         {canEdit && (
           <div className="flex shrink-0 gap-2 self-start">
-            <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)} title="Tambah banyak kontraktor sekali gus (tampal dari Excel)">
-              <RiTableLine />
-              Mod Jadual
-            </Button>
+            <IconTip label="Mod Jadual">
+              <Button size="sm" variant="outline" className="size-8 px-0" onClick={() => setBulkOpen(true)} aria-label="Mod Jadual">
+                <RiTableLine />
+              </Button>
+            </IconTip>
             <Button size="sm" onClick={openAdd}>
               <RiAddLine />
               Tambah Kontraktor
