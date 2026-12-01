@@ -3,6 +3,7 @@ import { getSession, type SessionPayload } from "@/lib/session"
 import { getUserPermissions } from "@/lib/supabase-rbac"
 import { hasPermission } from "@/lib/rbac"
 import type { PermissionCheck } from "@/types/rbac"
+import { canOpenTetapanTab, type TetapanTabId } from "@/lib/tetapan-tabs"
 
 type Guard = { session: SessionPayload; denied?: undefined } | { session?: undefined; denied: NextResponse }
 
@@ -50,4 +51,32 @@ export async function requireUnitEdit(request: Request, units: string[]): Promis
     return { denied: NextResponse.json({ error: "Anda hanya boleh mengurus locker unit anda sendiri" }, { status: 403 }) }
   }
   return guard
+}
+
+/**
+ * Tetapan tab routes (Kontrak, Kontraktor, Kawasan, Pautan Kongsi): the user
+ * must be able to open one of `tabs` (lib/tetapan-tabs.ts, set per role in
+ * Role & Permissions), and with `edit` also needs tetapan:edit.
+ */
+export async function requireTetapanTab(
+  request: Request,
+  tabs: TetapanTabId[],
+  options: { edit?: boolean } = {},
+): Promise<Guard> {
+  const session = await getSession(request)
+  if (!session) {
+    return { denied: NextResponse.json({ error: "Sila log masuk semula" }, { status: 401 }) }
+  }
+  const permissions = session.roleId ? await getUserPermissions(session.uid) : []
+  let allowed = canOpenTetapanTab(permissions, session.role, tabs)
+  if (allowed && options.edit) {
+    allowed =
+      permissions.length > 0
+        ? hasPermission(permissions, { resource: "tetapan", action: "edit" })
+        : ["semua", "Super Admin"].includes(session.role)
+  }
+  if (!allowed) {
+    return { denied: NextResponse.json({ error: "Anda tiada kebenaran untuk tindakan ini" }, { status: 403 }) }
+  }
+  return { session }
 }

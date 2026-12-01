@@ -1,14 +1,10 @@
 import { NextResponse } from "next/server"
-import { requirePermission } from "@/lib/server-auth"
+import { requireTetapanTab } from "@/lib/server-auth"
 import { updateKawasan, deleteKawasan } from "@/lib/supabase-db"
 import { parseKawasanInput } from "@/lib/kawasan-input"
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const guard = await requirePermission(
-    request,
-    [{ resource: "tetapan", action: "manage_all_units" }, { resource: "tetapan", action: "edit" }],
-    ["semua", "Super Admin"],
-  )
+  const guard = await requireTetapanTab(request, ["kawasan"], { edit: true })
   if (guard.denied) return guard.denied
   try {
     const { id } = await params
@@ -27,11 +23,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const guard = await requirePermission(
-    request,
-    [{ resource: "tetapan", action: "manage_all_units" }, { resource: "tetapan", action: "edit" }],
-    ["semua", "Super Admin"],
-  )
+  const guard = await requireTetapanTab(request, ["kawasan"], { edit: true })
   if (guard.denied) return guard.denied
   try {
     const { id } = await params

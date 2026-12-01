@@ -22,6 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/base/buttons/button"
 import { Chip } from "@/components/base/badges/chip"
 import { RowActions } from "@/components/dashboard/row-actions"
+import { TETAPAN_TAB_ACTIONS } from "@/lib/tetapan-tabs"
 import {
   FormField,
   dialogBodyClass,
@@ -65,7 +66,12 @@ const RESOURCE_LABEL: Record<string, string> = {
   tetapan: "Tetapan",
 }
 const RESOURCE_ORDER = Object.keys(RESOURCE_LABEL)
-const ACTION_ORDER = ["view", "create", "edit", "delete", "manage_roles", "manage_all_units"]
+const ACTION_ORDER = [
+  "view", "create", "edit", "delete", "manage_roles", "manage_all_units",
+  // Tetapan tabs, in page order
+  ...TETAPAN_TAB_ACTIONS,
+]
+const isTabPermission = (p: Permission) => p.resource === "tetapan" && TETAPAN_TAB_ACTIONS.includes(p.action)
 const rank = (list: string[], value: string) => {
   const i = list.indexOf(value)
   return i === -1 ? list.length : i
@@ -425,8 +431,21 @@ export function RoleManager({ onRoleCreated, onRoleUpdated, onRoleDeleted }: Rol
                         {all ? "Buang semua" : "Pilih semua"}
                       </Button>
                     </div>
+                    {[
+                      { key: "main", title: "", list: perms.filter((p) => !isTabPermission(p)) },
+                      { key: "tabs", title: "Akses tab Tetapan", list: perms.filter(isTabPermission) },
+                    ]
+                      .filter((part) => part.list.length > 0)
+                      .map((part) => (
+                    <div key={part.key} className="flex flex-col gap-1">
+                    {part.title && (
+                      <p className="mt-1 border-t border-border-table pt-2 text-caption-1-semibold text-text-secondary">
+                        {part.title}
+                        <span className="ms-1 font-normal text-text-tertiary">· tab yang boleh dibuka di halaman Tetapan</span>
+                      </p>
+                    )}
                     <div className="grid gap-1 sm:grid-cols-2">
-                      {perms.map((perm) => (
+                      {part.list.map((perm) => (
                         <label
                           key={perm.id}
                           htmlFor={`perm-${perm.id}`}
@@ -445,6 +464,8 @@ export function RoleManager({ onRoleCreated, onRoleUpdated, onRoleDeleted }: Rol
                         </label>
                       ))}
                     </div>
+                    </div>
+                      ))}
                   </section>
                 )
               })

@@ -12,6 +12,7 @@ import { useToast } from "@/hooks/use-toast"
 import { NavTrigger } from "@/components/dashboard/app-shell"
 import { useAuth } from "@/lib/auth-provider"
 import { hasPermission } from "@/lib/rbac"
+import { tetapanTabs, type TetapanTabId } from "@/lib/tetapan-tabs"
 import type { ShareLink, ShareLinkFilter } from "@/types/share-link"
 import { ShareLinkForm } from "@/components/share/ShareLinkForm"
 import { ShareLinkTable } from "@/components/share/ShareLinkTable"
@@ -42,7 +43,13 @@ export default function TetapanPage() {
   // Get user's unit - use role as unit for non-admin users
   const userUnit = user?.role || ""
 
+  // Tabs this role may open (Role & Permissions → Tetapan "Tab ..." permissions)
+  const allowedTabs = tetapanTabs(user?.permissions, user?.role)
+  const canTab = (id: TetapanTabId) => allowedTabs.includes(id)
+
   const [tab, setTab] = useState<string>("setup-fail")
+  // The first tab the role may open, when Setup Fail is not one of them
+  const currentTab = allowedTabs.includes(tab as TetapanTabId) ? tab : allowedTabs[0] || ""
 
   // Share Link state
   const [shareLinks, setShareLinks] = useState<ShareLink[]>([])
@@ -64,7 +71,7 @@ export default function TetapanPage() {
 
   // Fetch share links (only for users with permission)
   useEffect(() => {
-    if (!canViewAll) {
+    if (!canTab("pautan-kongsi")) {
       setLoadingShareLinks(false)
       return
     }
@@ -174,37 +181,46 @@ export default function TetapanPage() {
         )}
       </header>
 
-      <Tabs selectedKey={tab} onSelectionChange={(key) => setTab(String(key))} className="gap-3 sm:gap-4">
+      {allowedTabs.length === 0 ? (
+        <p className="rounded-xl border border-border-table px-4 py-10 text-center text-body-regular text-text-secondary">
+          Role anda belum diberi akses ke mana-mana tab Tetapan. Hubungi pentadbir.
+        </p>
+      ) : (
+      <Tabs selectedKey={currentTab} onSelectionChange={(key) => setTab(String(key))} className="gap-3 sm:gap-4">
         {/* Scrolls sideways on narrow phones instead of wrapping */}
         <div className="-mx-2 overflow-x-auto px-2 sm:mx-0 sm:px-0">
           <TabList aria-label="Tetapan" className="w-max min-w-full">
-            <Tab id="setup-fail">Setup Fail</Tab>
-            <Tab id="setup-locker">Setup Locker</Tab>
-            {canViewAll && (
+            {canTab("setup-fail") && <Tab id="setup-fail">Setup Fail</Tab>}
+            {canTab("setup-locker") && <Tab id="setup-locker">Setup Locker</Tab>}
+            {canTab("pautan-kongsi") && (
               <Tab id="pautan-kongsi" count={loadingShareLinks ? undefined : shareLinks.length}>
                 Pautan Kongsi
               </Tab>
             )}
-            {canViewAll && <Tab id="kontrak">Kontrak</Tab>}
-            {canViewAll && <Tab id="kontraktor">Kontraktor</Tab>}
-            {canViewAll && <Tab id="kawasan">Kawasan</Tab>}
+            {canTab("kontrak") && <Tab id="kontrak">Kontrak</Tab>}
+            {canTab("kontraktor") && <Tab id="kontraktor">Kontraktor</Tab>}
+            {canTab("kawasan") && <Tab id="kawasan">Kawasan</Tab>}
           </TabList>
         </div>
 
-        <TabPanel id="setup-fail">
-          <FailManager
-            canEdit={Boolean(canEditTetapan)}
-            canViewAll={Boolean(canViewAll)}
-            userUnit={userUnit}
-            onOpenLocker={() => setTab("setup-locker")}
-          />
-        </TabPanel>
+        {canTab("setup-fail") && (
+          <TabPanel id="setup-fail">
+            <FailManager
+              canEdit={Boolean(canEditTetapan)}
+              canViewAll={Boolean(canViewAll)}
+              userUnit={userUnit}
+              onOpenLocker={canTab("setup-locker") ? () => setTab("setup-locker") : undefined}
+            />
+          </TabPanel>
+        )}
 
-        <TabPanel id="setup-locker">
-          <LockerManager canEdit={Boolean(canEditTetapan)} canViewAll={Boolean(canViewAll)} userUnit={userUnit} />
-        </TabPanel>
+        {canTab("setup-locker") && (
+          <TabPanel id="setup-locker">
+            <LockerManager canEdit={Boolean(canEditTetapan)} canViewAll={Boolean(canViewAll)} userUnit={userUnit} />
+          </TabPanel>
+        )}
 
-        {canViewAll && (
+        {canTab("pautan-kongsi") && (
           <TabPanel id="pautan-kongsi">
             <Card>
               <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between sm:space-y-0">
@@ -253,24 +269,25 @@ export default function TetapanPage() {
           </TabPanel>
         )}
 
-        {canViewAll && (
+        {canTab("kontrak") && (
           <TabPanel id="kontrak">
             <KontrakManager canEdit={Boolean(canEditTetapan)} />
           </TabPanel>
         )}
 
-        {canViewAll && (
+        {canTab("kontraktor") && (
           <TabPanel id="kontraktor">
             <KontraktorManager canEdit={Boolean(canEditTetapan)} />
           </TabPanel>
         )}
 
-        {canViewAll && (
+        {canTab("kawasan") && (
           <TabPanel id="kawasan">
             <KawasanManager canEdit={Boolean(canEditTetapan)} />
           </TabPanel>
         )}
       </Tabs>
+      )}
     </div>
   )
 }
