@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { requirePermission } from "@/lib/server-auth"
+import { requireTetapanTab } from "@/lib/server-auth"
 import { getAllKontraktor, addKontraktor } from "@/lib/supabase-db"
 import { parseKontraktorInput } from "@/lib/kontraktor-input"
 
@@ -16,7 +16,7 @@ function errorResponse(error: any, fallback: string) {
 }
 
 export async function GET(request: Request) {
-  const guard = await requirePermission(request, { resource: "tetapan", action: "manage_all_units" }, ["semua", "Super Admin"])
+  const guard = await requireTetapanTab(request, ["kontraktor", "kontrak"])
   if (guard.denied) return guard.denied
   try {
     return NextResponse.json(await getAllKontraktor())
@@ -27,11 +27,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const guard = await requirePermission(
-    request,
-    [{ resource: "tetapan", action: "manage_all_units" }, { resource: "tetapan", action: "edit" }],
-    ["semua", "Super Admin"],
-  )
+  const guard = await requireTetapanTab(request, ["kontraktor", "kontrak"], { edit: true })
   if (guard.denied) return guard.denied
   try {
     const input = parseKontraktorInput(await request.json())

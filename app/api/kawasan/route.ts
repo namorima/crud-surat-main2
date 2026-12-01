@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { requirePermission } from "@/lib/server-auth"
+import { requirePermission, requireTetapanTab } from "@/lib/server-auth"
 import { getAllKawasan, addKawasan } from "@/lib/supabase-db"
 import { parseKawasanInput } from "@/lib/kawasan-input"
 
@@ -16,7 +16,7 @@ function errorResponse(error: any, fallback: string) {
 }
 
 export async function GET(request: Request) {
-  const guard = await requirePermission(request, { resource: "tetapan", action: "manage_all_units" }, ["semua", "Super Admin"])
+  const guard = await requireTetapanTab(request, ["kawasan", "kontrak"])
   if (guard.denied) return guard.denied
   try {
     return NextResponse.json(await getAllKawasan())
@@ -30,11 +30,7 @@ export async function POST(request: Request) {
   // Tetapan admins, and users who add Rekod Bayaran (the + by Daripada)
   let guard = await requirePermission(request, { resource: "bayaran", action: "create" }, ["semua", "Super Admin", "PERLADANGAN"])
   if (guard.denied) {
-    guard = await requirePermission(
-      request,
-      [{ resource: "tetapan", action: "manage_all_units" }, { resource: "tetapan", action: "edit" }],
-      ["semua", "Super Admin"],
-    )
+    guard = await requireTetapanTab(request, ["kawasan", "kontrak"], { edit: true })
   }
   if (guard.denied) return guard.denied
   try {
