@@ -10,6 +10,9 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
  * No Kontrak compared for duplicates: spaces and case are ignored, so
  * "JLNDK21/26" and "jlndk 21/26" are the same kontrak.
  */
+/** A PIECERATE kontrak has no No Kontrak: it is its kawasan + Nama Kontraktor. */
+export const isPiecerate = (kategori: string | null | undefined) => (kategori || "").trim().toUpperCase() === "PIECERATE"
+
 export function kontrakNoKey(noKontrak: string): string {
   return (noKontrak || "").replace(/\s+/g, "").toUpperCase()
 }
@@ -47,7 +50,11 @@ export function parseKontrakInput(body: any): KontrakInput | string {
     eot: [],
     status: (text(body?.status).toUpperCase() || "AKTIF") as KontrakStatus,
   }
-  if (!input.kawasan || !input.noKontrak) return "Kawasan dan No Kontrak wajib diisi"
+  if (!input.kawasan) return "Kawasan wajib diisi"
+  if (isPiecerate(input.kategori)) {
+    input.noKontrak = ""
+    if (!input.namaKontraktor) return "Nama Kontraktor wajib diisi bagi kategori PIECERATE"
+  } else if (!input.noKontrak) return "No Kontrak wajib diisi"
   if (!KONTRAK_STATUS.includes(input.status)) return `Status tidak sah: ${input.status}`
   // Kategori is picked from KONTRAK_KATEGORI in the form; older rows may hold
   // other values, so the server does not reject them.
