@@ -33,7 +33,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { RowActions } from "@/components/dashboard/row-actions"
 import { bayaranKategoriChip } from "@/lib/ui-status"
 import { cx } from "@/utils/cx"
-import { JENIS_KERJA, KONTRAK_KATEGORI, KONTRAK_STATUS, kontrakNoKey, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
+import { JENIS_KERJA, KONTRAK_KATEGORI, KONTRAK_STATUS, isPiecerate, kontrakNoKey, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
 import { FormField, dialogBodyClass, dialogFooterClass, dialogFrameClass, dialogHeaderClass } from "@/components/dashboard/form-field"
 import { KontraktorFormDialog } from "@/components/tetapan/KontraktorManager"
 import { KawasanFormDialog } from "@/components/tetapan/KawasanManager"
@@ -177,13 +177,27 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
   const [editing, setEditing] = useState<Kontrak | null>(null)
   const [form, setForm] = useState<KontrakForm>(EMPTY)
   const eotCount = form.eot.filter((row) => row.tarikh).length
+  // PIECERATE has no No Kontrak: the kontrak is its kawasan + Nama Kontraktor
+  const piecerate = isPiecerate(form.kategori)
   // The same No Kontrak (ignoring spaces and case) already in this kawasan, other than the row being edited
   const duplicateNo = useMemo(() => {
     const key = kontrakNoKey(form.noKontrak)
     const kawasan = form.kawasan.trim().toUpperCase()
-    if (!key || !kawasan) return null
+    if (piecerate || !key || !kawasan) return null
     return items.find((item) => item.id !== editing?.id && item.kawasan.toUpperCase() === kawasan && kontrakNoKey(item.noKontrak) === key) ?? null
-  }, [form.noKontrak, form.kawasan, items, editing])
+  }, [piecerate, form.noKontrak, form.kawasan, items, editing])
+  // A PIECERATE kontrak of the same kawasan and contractor, other than the row being edited
+  const duplicatePiecerate = useMemo(() => {
+    const kawasan = form.kawasan.trim().toUpperCase()
+    const nama = form.namaKontraktor.trim().toUpperCase()
+    if (!piecerate || !kawasan || !nama) return null
+    return (
+      items.find(
+        (item) =>
+          item.id !== editing?.id && isPiecerate(item.kategori) && item.kawasan.toUpperCase() === kawasan && item.namaKontraktor.toUpperCase() === nama,
+      ) ?? null
+    )
+  }, [piecerate, form.namaKontraktor, form.kawasan, items, editing])
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState<Kontrak | null>(null)
   const [kontraktorNames, setKontraktorNames] = useState<string[]>([])
@@ -302,8 +316,20 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.kawasan.trim() || !form.noKontrak.trim()) {
-      toast.error("Kawasan dan No Kontrak wajib diisi")
+    if (!form.kawasan.trim()) {
+      toast.error("Kawasan wajib diisi")
+      return
+    }
+    if (piecerate && !form.namaKontraktor.trim()) {
+      toast.error("Nama Kontraktor wajib diisi bagi kategori PIECERATE")
+      return
+    }
+    if (!piecerate && !form.noKontrak.trim()) {
+      toast.error("No Kontrak wajib diisi")
+      return
+    }
+    if (duplicatePiecerate) {
+      toast.error(`${duplicatePiecerate.namaKontraktor} sudah ada kontrak PIECERATE bagi kawasan ${duplicatePiecerate.kawasan}`)
       return
     }
     if (duplicateNo) {
@@ -342,7 +368,8 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
           ...prev
             .filter((item) => item.id !== saved.id)
             .map((item) =>
-              item.noKontrak !== saved.noKontrak || item.kawasan !== saved.kawasan
+              // PIECERATE rows (no number) stand alone
+              !saved.noKontrak || item.noKontrak !== saved.noKontrak || item.kawasan !== saved.kawasan
                 ? item
                 : editing
                   ? { ...item, namaKontraktor: saved.namaKontraktor, status: saved.status }
@@ -368,7 +395,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
     try {
       const response = await fetch(`/api/kontrak/${deleting.id}`, { method: "DELETE" })
       if (!response.ok) throw new Error(await readError(response, "Gagal memadam kontrak"))
-      toast.success(`Kontrak ${deleting.noKontrak} dipadam`)
+      toast.success(`Kontrak ${deleting.noKontrak || deleting.namaKontraktor} dipadam`)
       setItems((prev) => prev.filter((item) => item.id !== deleting.id))
       setDeleting(null)
     } catch (error: any) {
@@ -435,7 +462,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
               onSaved={load}
               columns={[
                 { key: "kawasan", label: "Kawasan", required: true, width: 170, options: kawasanNames },
-                { key: "noKontrak", label: "No Kontrak", required: true, width: 150 },
+                { key: "noKontrak", label: "No Kontrak", width: 150 },
                 { key: "kategori", label: "Kategori", width: 150, options: KONTRAK_KATEGORI },
                 { key: "jenisKerja", label: "Jenis Kerja", width: 190, options: JENIS_KERJA },
                 { key: "namaKontraktor", label: "Nama Kontraktor", width: 230, options: kontraktorNames },
@@ -524,7 +551,11 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                       <tr key={item.id} className={cx("hover:bg-background-secondary-default", item.status !== "AKTIF" && "text-text-secondary")}>
                         <td>
                           <span className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-body-semibold">{item.noKontrak}</span>
+                            {item.noKontrak ? (
+                              <span className="text-body-semibold">{item.noKontrak}</span>
+                            ) : (
+                              <span className="text-body-regular text-text-tertiary">Tanpa No Kontrak</span>
+                            )}
                             <StatusChip status={item.status} />
                           </span>
                           <span className="block text-caption-1-regular text-text-tertiary">
@@ -590,7 +621,11 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                 <li key={item.id} className="flex items-start gap-2 rounded-2xl border border-border-button-default p-3">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="min-w-0 text-body-semibold text-text-primary [overflow-wrap:anywhere]">{item.noKontrak}</span>
+                      {item.noKontrak ? (
+                        <span className="min-w-0 text-body-semibold text-text-primary [overflow-wrap:anywhere]">{item.noKontrak}</span>
+                      ) : (
+                        <span className="text-body-regular text-text-tertiary">Tanpa No Kontrak</span>
+                      )}
                       {item.kategori && (
                         <Chip variant="caption" color={bayaranKategoriChip(item.kategori)}>
                           {item.kategori}
@@ -714,7 +749,14 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                   <FormField label="Kategori" htmlFor="kontrak-kategori">
                     <Select
                       value={form.kategori || NONE}
-                      onValueChange={(value) => value && setForm((prev) => ({ ...prev, kategori: value === NONE ? "" : value }))}
+                      onValueChange={(value) =>
+                        value &&
+                        setForm((prev) => {
+                          const kategori = value === NONE ? "" : value
+                          // PIECERATE has no No Kontrak
+                          return { ...prev, kategori, noKontrak: isPiecerate(kategori) ? "" : prev.noKontrak }
+                        })
+                      }
                     >
                       <SelectTrigger id="kontrak-kategori">
                         <SelectValue placeholder="Pilih kategori" />
@@ -747,6 +789,13 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                       </SelectContent>
                     </Select>
                   </FormField>
+                  {piecerate ? (
+                    <FormField label="No Kontrak" htmlFor="kontrak-no">
+                      <p id="kontrak-no" className="flex h-10 items-center text-body-regular text-text-tertiary">
+                        Tidak perlu bagi PIECERATE
+                      </p>
+                    </FormField>
+                  ) : (
                   <FormField label="No Kontrak" htmlFor="kontrak-no" required>
                     <Input
                       id="kontrak-no"
@@ -763,6 +812,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                       </p>
                     )}
                   </FormField>
+                  )}
                   <FormField label="No Purchase Order (PO)" htmlFor="kontrak-po">
                     <Input id="kontrak-po" value={form.noPo} onChange={setField("noPo")} placeholder="Pilihan" autoComplete="off" />
                   </FormField>
@@ -809,6 +859,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                 <FormField
                   label="Nama Kontraktor"
                   htmlFor="kontrak-nama"
+                  required={piecerate}
                   hint={
                     <span className="inline-flex flex-wrap items-center gap-x-1">
                       Tiada dalam senarai?
@@ -839,6 +890,11 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                       ))}
                     </SelectContent>
                   </Select>
+                  {duplicatePiecerate && (
+                    <p role="alert" className="text-caption-2-regular text-text-destructive">
+                      Kontrak PIECERATE kontraktor ini sudah wujud bagi {duplicatePiecerate.kawasan}
+                    </p>
+                  )}
                 </FormField>
               </FormSection>
 
@@ -969,7 +1025,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Padam kontrak {deleting?.noKontrak}?</AlertDialogTitle>
+            <AlertDialogTitle>Padam kontrak {deleting?.noKontrak || deleting?.namaKontraktor}?</AlertDialogTitle>
             <AlertDialogDescription>
               Kontrak ini tidak lagi muncul dalam borang Bayaran. Rekod bayaran sedia ada kekal dengan nama kontraktor yang
               sudah disimpan.

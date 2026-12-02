@@ -13,7 +13,7 @@ import { BAYARAN_AUDIT_FIELDS, diffRows, type Actor } from "./audit"
 import { hashPassword, isHashedPassword } from "./password"
 import { getKomenSummary } from "./surat-komen"
 import { selectAll } from "./select-all"
-import { kontrakNoKey } from "./kontrak-input"
+import { isPiecerate, kontrakNoKey } from "./kontrak-input"
 
 // ===== SURAT FUNCTIONS =====
 
@@ -839,10 +839,11 @@ export async function getContractCategoryData() {
       if (!categoryData[kawasan]) {
         categoryData[kawasan] = {}
       }
-      if (!categoryData[kawasan][noKontrak]) {
+      // PIECERATE kontrak have no number: nothing to offer under No Kontrak
+      if (noKontrak && !categoryData[kawasan][noKontrak]) {
         categoryData[kawasan][noKontrak] = []
       }
-      if (kategori && !categoryData[kawasan][noKontrak].includes(kategori)) {
+      if (noKontrak && kategori && !categoryData[kawasan][noKontrak].includes(kategori)) {
         categoryData[kawasan][noKontrak].push(kategori)
       }
 
@@ -938,7 +939,7 @@ function mapKontrakRow(row: any): Kontrak {
 function kontrakToRow(input: KontrakInput) {
   return {
     kawasan: input.kawasan,
-    no_kontrak: input.noKontrak,
+    no_kontrak: input.noKontrak || null,
     no_po: input.noPo || null,
     kategori: input.kategori || null,
     nama_kontraktor: input.namaKontraktor || null,
@@ -1024,12 +1025,20 @@ async function lookupNamaKontraktor(noKontrak: string, daripada: string): Promis
  * ("JLNDK21/26" = "JLNDK 21/26"); other kawasan may reuse the number.
  */
 async function assertKontrakUnique(input: KontrakInput, exceptId?: string) {
-  let query = supabaseAdmin.from("kontrak").select("id, no_kontrak").ilike("kawasan", input.kawasan)
+  let query = supabaseAdmin.from("kontrak").select("id, no_kontrak, kategori, nama_kontraktor").ilike("kawasan", input.kawasan)
   if (exceptId) query = query.neq("id", exceptId)
   const { data, error } = await query
   if (error) throw error
+  // PIECERATE (no number): one per kawasan and contractor
+  if (isPiecerate(input.kategori)) {
+    const nama = input.namaKontraktor.toUpperCase()
+    if (data?.some((row) => isPiecerate(row.kategori) && (row.nama_kontraktor || "").toUpperCase() === nama)) {
+      throw new Error(`${input.namaKontraktor} sudah ada kontrak PIECERATE bagi kawasan ${input.kawasan}`)
+    }
+    return
+  }
   const key = kontrakNoKey(input.noKontrak)
-  const same = data?.find((row) => kontrakNoKey(row.no_kontrak || "") === key)
+  const same = key ? data?.find((row) => kontrakNoKey(row.no_kontrak || "") === key) : undefined
   if (same) {
     throw new Error(`No Kontrak ${input.noKontrak} sudah wujud bagi kawasan ${input.kawasan} (${same.no_kontrak})`)
   }
