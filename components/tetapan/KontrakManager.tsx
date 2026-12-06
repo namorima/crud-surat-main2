@@ -35,7 +35,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { RowActions } from "@/components/dashboard/row-actions"
 import { bayaranKategoriChip } from "@/lib/ui-status"
 import { cx } from "@/utils/cx"
-import { JENIS_KERJA, KONTRAK_KATEGORI, KONTRAK_STATUS, isPiecerate, kontrakNoKey, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
+import { JENIS_KERJA, JENIS_KERJA_SEBUTHARGA, KONTRAK_KATEGORI, KONTRAK_STATUS, isPiecerate, isSebutharga, jenisKerjaFor, kontrakNoKey, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
 import { FormField, dialogBodyClass, dialogFooterClass, dialogFrameClass, dialogHeaderClass } from "@/components/dashboard/form-field"
 import { KontraktorFormDialog } from "@/components/tetapan/KontraktorManager"
 import { KawasanFormDialog } from "@/components/tetapan/KawasanManager"
@@ -348,7 +348,8 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       namaKontraktor: item.namaKontraktor,
       tarikhMula: item.tarikhMula,
       tarikhAkhir: item.tarikhAkhir,
-      jenisKerja: item.jenisKerja,
+      // an older SEBUTHARGA kontrak without a jenis kerja starts at the default
+      jenisKerja: item.jenisKerja || (isSebutharga(item.kategori) ? JENIS_KERJA_SEBUTHARGA[0] : ""),
       kerja: item.kerja,
       nilaiKontrak: item.nilaiKontrak === null ? "" : formatNilai(item.nilaiKontrak),
       wcp: item.wcp === null ? "" : formatNilai(item.wcp),
@@ -817,8 +818,12 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                         value &&
                         setForm((prev) => {
                           const kategori = value === NONE ? "" : value
-                          // PIECERATE has no No Kontrak
-                          return { ...prev, kategori, noKontrak: isPiecerate(kategori) ? "" : prev.noKontrak }
+                          // PIECERATE has no No Kontrak; SEBUTHARGA takes SEBUTHARGA KAWASAN / NEGERI only (KAWASAN by default)
+                          const jenisKerja =
+                            isSebutharga(kategori) && !jenisKerjaFor(kategori).includes(prev.jenisKerja)
+                              ? JENIS_KERJA_SEBUTHARGA[0]
+                              : prev.jenisKerja
+                          return { ...prev, kategori, jenisKerja, noKontrak: isPiecerate(kategori) ? "" : prev.noKontrak }
                         })
                       }
                     >
@@ -844,8 +849,8 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                         <SelectValue placeholder="Pilih jenis kerja" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={NONE}>Tiada</SelectItem>
-                        {JENIS_KERJA.map((value) => (
+                        {!isSebutharga(form.kategori) && <SelectItem value={NONE}>Tiada</SelectItem>}
+                        {jenisKerjaFor(form.kategori).map((value) => (
                           <SelectItem key={value} value={value}>
                             {value}
                           </SelectItem>
