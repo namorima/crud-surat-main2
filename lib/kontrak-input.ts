@@ -2,6 +2,12 @@ import type { KontrakEot, KontrakInput, KontrakStatus } from "@/types/kontrak"
 
 export const KONTRAK_KATEGORI = ["KONTRAK", "PERTANIAN AM", "ANGKUT BTS", "KIMIA", "PIECERATE", "SEBUTHARGA"] as const
 export const JENIS_KERJA = ["RUNDING TERUS", "SEBUTHARGA KAWASAN", "SEBUTHARGA NEGERI", "KUASA EKSEKUTIF", "KONTRAK HQ"] as const
+/** Kategori SEBUTHARGA allows only these jenis kerja; the first is the default. */
+export const JENIS_KERJA_SEBUTHARGA = ["SEBUTHARGA KAWASAN", "SEBUTHARGA NEGERI"] as const
+export const isSebutharga = (kategori?: string | null) => (kategori || "").trim().toUpperCase() === "SEBUTHARGA"
+/** Jenis kerja offered for a kategori. */
+export const jenisKerjaFor = (kategori?: string | null): readonly string[] =>
+  isSebutharga(kategori) ? JENIS_KERJA_SEBUTHARGA : JENIS_KERJA
 export const KONTRAK_STATUS: readonly KontrakStatus[] = ["AKTIF", "SELESAI", "TIDAK AKTIF"]
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -80,6 +86,12 @@ export function parseKontrakInput(body: any): KontrakInput | string {
   input.eot = eot.sort((a, b) => a.kali - b.kali)
   if (input.jenisKerja && !(JENIS_KERJA as readonly string[]).includes(input.jenisKerja)) {
     return `Jenis kerja tidak sah: ${input.jenisKerja}`
+  }
+  if (isSebutharga(input.kategori)) {
+    if (!input.jenisKerja) input.jenisKerja = JENIS_KERJA_SEBUTHARGA[0]
+    else if (!(JENIS_KERJA_SEBUTHARGA as readonly string[]).includes(input.jenisKerja)) {
+      return "Jenis kerja bagi kategori SEBUTHARGA mesti SEBUTHARGA KAWASAN atau SEBUTHARGA NEGERI"
+    }
   }
   for (const [label, value] of [["Tarikh Mula", input.tarikhMula], ["Tarikh Akhir", input.tarikhAkhir]] as const) {
     if (value && !ISO_DATE.test(value)) return `${label} tidak sah`
