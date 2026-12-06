@@ -77,6 +77,9 @@ function StatusChip({ status }: { status: KontrakStatus }) {
 
 /** The Status filter survives reloads (per browser). */
 const STATUS_FILTER_KEY = "tetapan:kontrak:status"
+const KATEGORI_FILTER_KEY = "tetapan:kontrak:kategori"
+/** Kategori filter value for rows without a kategori */
+const TANPA_KATEGORI = "__TANPA__"
 const STATUS_FILTERS: readonly (KontrakStatus | "ALL")[] = ["ALL", ...KONTRAK_STATUS]
 
 /** Radix Select cannot hold "", so an unset optional field uses this value. */
@@ -164,6 +167,20 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       if (saved && STATUS_FILTERS.includes(saved)) setStatusFilter(saved)
     } catch {}
   }, [])
+  // Kategori filter ("ALL" by default), kept in localStorage like Status
+  const [kategoriFilter, setKategoriFilter] = useState<string>("ALL")
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(KATEGORI_FILTER_KEY)
+      if (saved) setKategoriFilter(saved)
+    } catch {}
+  }, [])
+  const changeKategoriFilter = (value: string) => {
+    setKategoriFilter(value)
+    try {
+      localStorage.setItem(KATEGORI_FILTER_KEY, value)
+    } catch {}
+  }
   const changeStatusFilter = (value: KontrakStatus | "ALL") => {
     setStatusFilter(value)
     try {
@@ -267,16 +284,43 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
     [form.kategori],
   )
 
+  // Kategori choices: the usual list plus any older kategori in the table, each
+  // with its count under the current Status filter
+  const byStatus = useMemo(
+    () => (statusFilter === "ALL" ? items : items.filter((item) => item.status === statusFilter)),
+    [items, statusFilter],
+  )
+  const kategoriFilterOptions = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const item of byStatus) {
+      const key = item.kategori || TANPA_KATEGORI
+      counts.set(key, (counts.get(key) || 0) + 1)
+    }
+    const extra = items
+      .map((item) => item.kategori)
+      .filter((value, i, all) => value && !(KONTRAK_KATEGORI as readonly string[]).includes(value) && all.indexOf(value) === i)
+      .sort()
+    const list = [...KONTRAK_KATEGORI, ...extra].map((value) => ({ value, label: value, count: counts.get(value) || 0 }))
+    if (items.some((item) => !item.kategori)) list.push({ value: TANPA_KATEGORI, label: "Tanpa kategori", count: counts.get(TANPA_KATEGORI) || 0 })
+    return list
+  }, [items, byStatus])
+  // A saved kategori no longer in the list falls back to all
+  const kategoriActive =
+    kategoriFilter !== "ALL" && (loading || kategoriFilterOptions.some((option) => option.value === kategoriFilter)) ? kategoriFilter : "ALL"
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const byStatus = statusFilter === "ALL" ? items : items.filter((item) => item.status === statusFilter)
-    if (!q) return byStatus
-    return byStatus.filter((item) =>
+    const byKategori =
+      kategoriActive === "ALL"
+        ? byStatus
+        : byStatus.filter((item) => (item.kategori || TANPA_KATEGORI) === kategoriActive)
+    if (!q) return byKategori
+    return byKategori.filter((item) =>
       [item.kawasan, item.noKontrak, item.noPo, item.kategori, item.namaKontraktor, item.kerja, item.jenisKerja, String(item.tahunKontrak ?? ""), String(item.nilaiKontrak ?? "")].some(
         (value) => value.toLowerCase().includes(q),
       ),
     )
-  }, [items, query, statusFilter])
+  }, [byStatus, query, kategoriActive])
 
   const openAdd = () => {
     loadKontraktorNames()
@@ -480,8 +524,8 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       </CardHeader>
 
       <CardContent className="space-y-3">
-        <div className="flex gap-2">
-          <div className="relative min-w-0 flex-1">
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-0 basis-full sm:basis-0 sm:flex-1">
             <RiSearchLine className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-foreground-icon-tertiary" aria-hidden />
             <Input
               value={query}
@@ -491,8 +535,21 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
               aria-label="Cari kontrak"
             />
           </div>
+          <Select value={kategoriActive} onValueChange={(value) => value && changeKategoriFilter(value)}>
+            <SelectTrigger className="min-w-0 flex-1 sm:w-[190px] sm:flex-none" aria-label="Tapis kategori">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Semua kategori</SelectItem>
+              {kategoriFilterOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label} ({option.count})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={statusFilter} onValueChange={(value) => value && changeStatusFilter(value as KontrakStatus | "ALL")}>
-            <SelectTrigger className="w-[148px] shrink-0 sm:w-[160px]" aria-label="Tapis status">
+            <SelectTrigger className="min-w-0 flex-1 sm:w-[160px] sm:flex-none" aria-label="Tapis status">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -672,7 +729,9 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       </CardContent>
 
       <CardFooter>
-        <p className="text-body-regular text-text-secondary">Jumlah: {items.length} kontrak</p>
+        <p className="text-body-regular text-text-secondary">
+          {filtered.length === items.length ? `Jumlah: ${items.length} kontrak` : `Dipaparkan ${filtered.length} daripada ${items.length} kontrak`}
+        </p>
       </CardFooter>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
