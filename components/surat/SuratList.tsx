@@ -22,7 +22,7 @@ import { TextWithBilLinks } from "@/components/surat/bil-links"
 import { cx } from "@/utils/cx"
 import { useListPaging } from "@/hooks/use-list-paging"
 
-/** A BATAL surat shows its Bil in red and its Perkara in grey. */
+/** A BATAL surat shows its Bil in red and its Tarikh and Perkara in grey. */
 const isBatal = (item: { status?: string | null }) => (item.status || "").trim().toUpperCase() === "BATAL"
 
 export type SuratColumnVisibility = {
@@ -306,7 +306,11 @@ export function SuratList(props: SuratListProps) {
                     {(cols.tarikh || cols.kategori) && (
                       <td className="align-top">
                         <div className="flex flex-col gap-0.5">
-                          {cols.tarikh && <span className="text-body-regular text-text-primary tabular-nums">{item.tarikh}</span>}
+                          {cols.tarikh && (
+                            <span className={cx("text-body-regular tabular-nums", isBatal(item) ? "text-text-tertiary" : "text-text-primary")}>
+                              {item.tarikh}
+                            </span>
+                          )}
                           {cols.kategori && <KategoriLabel kategori={item.kategori} />}
                         </div>
                       </td>
@@ -380,7 +384,9 @@ export function SuratList(props: SuratListProps) {
             >
               <div className="flex min-w-0 items-center gap-2">
                 <BilButton item={item} className="shrink-0" />
-                <span className="shrink-0 text-caption-1-regular text-text-secondary tabular-nums">{item.tarikh}</span>
+                <span className={cx("shrink-0 text-caption-1-regular tabular-nums", isBatal(item) ? "text-text-tertiary" : "text-text-secondary")}>
+                  {item.tarikh}
+                </span>
                 <KategoriLabel kategori={item.kategori} iconOnly className="shrink-0" />
                 <span className="ms-auto shrink-0">
                   <StatusChip item={item} onStatusFilter={onStatusFilter} />
