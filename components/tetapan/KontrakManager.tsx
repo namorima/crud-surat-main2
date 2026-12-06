@@ -3,7 +3,7 @@
 import type React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiLoader4Line, RiRefreshLine, RiSearchLine, RiTableLine } from "@remixicon/react"
+import { RiAddLine, RiArrowDownSLine, RiArrowUpDownLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiLoader4Line, RiRefreshLine, RiSearchLine, RiTableLine } from "@remixicon/react"
 import { IconTip } from "@/components/shared/icon-tip"
 import { BulkTableDialog, toIsoDate } from "@/components/tetapan/BulkTableDialog"
 import type { Kontrak, KontrakInput, KontrakStatus } from "@/types/kontrak"
@@ -30,10 +30,12 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Chip } from "@/components/base/badges/chip"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { RowActions } from "@/components/dashboard/row-actions"
 import { bayaranKategoriChip } from "@/lib/ui-status"
 import { cx } from "@/utils/cx"
-import { JENIS_KERJA, KONTRAK_KATEGORI, KONTRAK_STATUS, isPiecerate, kontrakNoKey, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
+import { JENIS_KERJA, JENIS_KERJA_SEBUTHARGA, KONTRAK_KATEGORI, KONTRAK_STATUS, isPiecerate, isSebutharga, jenisKerjaFor, kontrakNoKey, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
 import { FormField, dialogBodyClass, dialogFooterClass, dialogFrameClass, dialogHeaderClass } from "@/components/dashboard/form-field"
 import { KontraktorFormDialog } from "@/components/tetapan/KontraktorManager"
 import { KawasanFormDialog } from "@/components/tetapan/KawasanManager"
@@ -218,6 +220,9 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState<Kontrak | null>(null)
   const [kontraktorNames, setKontraktorNames] = useState<string[]>([])
+  // Nama Kontraktor: searchable dropdown (Popover + Command)
+  const [namaSearchOpen, setNamaSearchOpen] = useState(false)
+  const [namaSearch, setNamaSearch] = useState("")
   // Tambah Kontraktor opened from the Nama Kontraktor field, on top of this form
   const [kontraktorFormOpen, setKontraktorFormOpen] = useState(false)
 
@@ -343,7 +348,8 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       namaKontraktor: item.namaKontraktor,
       tarikhMula: item.tarikhMula,
       tarikhAkhir: item.tarikhAkhir,
-      jenisKerja: item.jenisKerja,
+      // an older SEBUTHARGA kontrak without a jenis kerja starts at the default
+      jenisKerja: item.jenisKerja || (isSebutharga(item.kategori) ? JENIS_KERJA_SEBUTHARGA[0] : ""),
       kerja: item.kerja,
       nilaiKontrak: item.nilaiKontrak === null ? "" : formatNilai(item.nilaiKontrak),
       wcp: item.wcp === null ? "" : formatNilai(item.wcp),
@@ -812,8 +818,12 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                         value &&
                         setForm((prev) => {
                           const kategori = value === NONE ? "" : value
-                          // PIECERATE has no No Kontrak
-                          return { ...prev, kategori, noKontrak: isPiecerate(kategori) ? "" : prev.noKontrak }
+                          // PIECERATE has no No Kontrak; SEBUTHARGA takes SEBUTHARGA KAWASAN / NEGERI only (KAWASAN by default)
+                          const jenisKerja =
+                            isSebutharga(kategori) && !jenisKerjaFor(kategori).includes(prev.jenisKerja)
+                              ? JENIS_KERJA_SEBUTHARGA[0]
+                              : prev.jenisKerja
+                          return { ...prev, kategori, jenisKerja, noKontrak: isPiecerate(kategori) ? "" : prev.noKontrak }
                         })
                       }
                     >
@@ -839,8 +849,8 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                         <SelectValue placeholder="Pilih jenis kerja" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={NONE}>Tiada</SelectItem>
-                        {JENIS_KERJA.map((value) => (
+                        {!isSebutharga(form.kategori) && <SelectItem value={NONE}>Tiada</SelectItem>}
+                        {jenisKerjaFor(form.kategori).map((value) => (
                           <SelectItem key={value} value={value}>
                             {value}
                           </SelectItem>
@@ -933,22 +943,66 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                     </span>
                   }
                 >
-                  <Select
-                    value={form.namaKontraktor || NONE}
-                    onValueChange={(value) => value && setForm((prev) => ({ ...prev, namaKontraktor: value === NONE ? "" : value }))}
+                  <Popover
+                    open={namaSearchOpen}
+                    onOpenChange={(open) => {
+                      setNamaSearchOpen(open)
+                      if (open) setNamaSearch("")
+                    }}
                   >
-                    <SelectTrigger id="kontrak-nama">
-                      <SelectValue placeholder="Pilih kontraktor" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NONE}>Tiada</SelectItem>
-                      {namaOptions.map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {value}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <PopoverTrigger asChild>
+                      <button
+                        id="kontrak-nama"
+                        type="button"
+                        role="combobox"
+                        aria-expanded={namaSearchOpen}
+                        className={cx(
+                          "flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-2lg bg-background-tertiary-default px-2.5 text-left text-body-regular ring-2 ring-inset ring-transparent outline-none transition-[box-shadow] hover:ring-border-button-hover focus-visible:ring-border-button-active",
+                          form.namaKontraktor ? "text-text-primary" : "text-text-tertiary",
+                        )}
+                      >
+                        <span className="truncate">{form.namaKontraktor || "Pilih kontraktor"}</span>
+                        <RiArrowUpDownLine className="size-4 shrink-0 text-foreground-icon-tertiary" aria-hidden />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[260px] p-0" align="start">
+                      <Command>
+                        <CommandInput placeholder="Cari nama kontraktor..." value={namaSearch} onValueChange={setNamaSearch} />
+                        <CommandList>
+                          <CommandEmpty>Tiada kontraktor sepadan.</CommandEmpty>
+                          <CommandGroup className="max-h-[240px] overflow-y-auto">
+                            <CommandItem
+                              value="__tiada__"
+                              keywords={["tiada"]}
+                              onSelect={() => {
+                                setForm((prev) => ({ ...prev, namaKontraktor: "" }))
+                                setNamaSearchOpen(false)
+                              }}
+                            >
+                              <RiCheckLine className={cx("size-4 shrink-0", !form.namaKontraktor ? "opacity-100" : "opacity-0")} aria-hidden />
+                              <span className="text-text-secondary">Tiada</span>
+                            </CommandItem>
+                            {namaOptions.map((nama) => (
+                              <CommandItem
+                                key={nama}
+                                value={nama}
+                                onSelect={() => {
+                                  setForm((prev) => ({ ...prev, namaKontraktor: nama }))
+                                  setNamaSearchOpen(false)
+                                }}
+                              >
+                                <RiCheckLine
+                                  className={cx("size-4 shrink-0", form.namaKontraktor === nama ? "opacity-100" : "opacity-0")}
+                                  aria-hidden
+                                />
+                                {nama}
+                              </CommandItem>
+                            ))}
+                          </CommandGroup>
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
                   {duplicatePiecerate && (
                     <p role="alert" className="text-caption-2-regular text-text-destructive">
                       Kontrak PIECERATE kontraktor ini sudah wujud bagi {duplicatePiecerate.kawasan}
