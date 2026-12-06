@@ -22,6 +22,9 @@ import { TextWithBilLinks } from "@/components/surat/bil-links"
 import { cx } from "@/utils/cx"
 import { useListPaging } from "@/hooks/use-list-paging"
 
+/** A BATAL surat shows its Bil in red and its Perkara in grey. */
+const isBatal = (item: { status?: string | null }) => (item.status || "").trim().toUpperCase() === "BATAL"
+
 export type SuratColumnVisibility = {
   bil: boolean
   tarikh: boolean
@@ -241,7 +244,8 @@ export function SuratList(props: SuratListProps) {
       type="button"
       onClick={() => onOpenDetail(item)}
       className={cx(
-        "cursor-pointer rounded-md text-body-semibold text-text-primary tabular-nums outline-none hover:text-accent-600 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+        "cursor-pointer rounded-md text-body-semibold tabular-nums outline-none hover:text-accent-600 focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+        isBatal(item) ? "text-text-destructive" : "text-text-primary",
         className,
       )}
     >
@@ -313,7 +317,10 @@ export function SuratList(props: SuratListProps) {
                           <button
                             type="button"
                             onClick={() => onOpenDetail(item)}
-                            className="cursor-pointer text-left text-body-medium text-text-primary outline-none hover:text-accent-600 focus-visible:underline dark:hover:text-accent-400"
+                            className={cx(
+                              "cursor-pointer text-left text-body-medium outline-none hover:text-accent-600 focus-visible:underline dark:hover:text-accent-400",
+                              isBatal(item) ? "text-text-tertiary" : "text-text-primary",
+                            )}
                           >
                             {item.perkara}
                           </button>
@@ -381,7 +388,7 @@ export function SuratList(props: SuratListProps) {
                 <RowActions actions={actionsFor(item, true)} className="-me-1.5 size-7" />
               </div>
               <button type="button" onClick={() => onOpenDetail(item)} className="cursor-pointer text-left">
-                <p className="line-clamp-2 text-body-medium text-text-primary">{item.perkara}</p>
+                <p className={cx("line-clamp-2 text-body-medium", isBatal(item) ? "text-text-tertiary" : "text-text-primary")}>{item.perkara}</p>
                 <p className="mt-0.5 truncate text-caption-1-regular text-text-tertiary">
                   {item.kategori === "KELUAR" ? "Kepada: " : "Daripada: "}
                   {item.daripadaKepada || "-"}
