@@ -23,6 +23,7 @@ import { Button } from "@/components/base/buttons/button"
 import { Chip } from "@/components/base/badges/chip"
 import { RowActions } from "@/components/dashboard/row-actions"
 import { TETAPAN_TAB_ACTIONS } from "@/lib/tetapan-tabs"
+import { cx } from "@/utils/cx"
 import {
   FormField,
   dialogBodyClass,
@@ -62,6 +63,8 @@ const RESOURCE_LABEL: Record<string, string> = {
   dashboard: "Dashboard",
   surat: "Surat",
   bayaran: "Rekod Bayaran",
+  // Not a resource: the Kontrak / Kontraktor tab permissions (tetapan:tab_*) shown here since those tabs moved to the Kerja page
+  kerja: "Kerja",
   pengguna: "Pengguna",
   tetapan: "Tetapan",
 }
@@ -72,6 +75,21 @@ const ACTION_ORDER = [
   ...TETAPAN_TAB_ACTIONS,
 ]
 const isTabPermission = (p: Permission) => p.resource === "tetapan" && TETAPAN_TAB_ACTIONS.includes(p.action)
+// Tetapan tab permissions that open tabs on the Kerja page
+const KERJA_TAB_ACTIONS = ["tab_kontrak", "tab_kontraktor"]
+const isKerjaTab = (p: Permission) => p.resource === "tetapan" && KERJA_TAB_ACTIONS.includes(p.action)
+/** Subheading over the tab permissions of a group */
+const TAB_TITLE: Record<string, { title: string; note: string }> = {
+  tetapan: { title: "Akses tab Tetapan", note: "tab yang boleh dibuka di halaman Tetapan" },
+  kerja: { title: "Akses tab Kerja", note: "Rumusan ikut Lihat Rekod Bayaran; Kontrak dan Kontraktor ikut tab di bawah" },
+}
+/** Moves the Kontrak / Kontraktor tab permissions from Tetapan into a Kerja group (same permissions, same ids). */
+const withKerjaGroup = (grouped: Record<string, Permission[]>) => {
+  const tetapan = grouped.tetapan ?? []
+  const kerja = tetapan.filter(isKerjaTab)
+  if (kerja.length === 0) return grouped
+  return { ...grouped, tetapan: tetapan.filter((p) => !isKerjaTab(p)), kerja }
+}
 const rank = (list: string[], value: string) => {
   const i = list.indexOf(value)
   return i === -1 ? list.length : i
@@ -415,7 +433,7 @@ export function RoleManager({ onRoleCreated, onRoleUpdated, onRoleDeleted }: Rol
                 Memuatkan...
               </div>
             ) : (
-              orderedGroups(permissionsGrouped).map(([resource, perms]) => {
+              orderedGroups(withKerjaGroup(permissionsGrouped)).map(([resource, perms]) => {
                 const chosen = perms.filter((p) => selectedPermissionIds.includes(p.id)).length
                 const all = chosen === perms.length
                 return (
@@ -433,15 +451,15 @@ export function RoleManager({ onRoleCreated, onRoleUpdated, onRoleDeleted }: Rol
                     </div>
                     {[
                       { key: "main", title: "", list: perms.filter((p) => !isTabPermission(p)) },
-                      { key: "tabs", title: "Akses tab Tetapan", list: perms.filter(isTabPermission) },
+                      { key: "tabs", title: TAB_TITLE[resource]?.title ?? "", list: perms.filter(isTabPermission) },
                     ]
                       .filter((part) => part.list.length > 0)
-                      .map((part) => (
+                      .map((part, i) => (
                     <div key={part.key} className="flex flex-col gap-1">
                     {part.title && (
-                      <p className="mt-1 border-t border-border-table pt-2 text-caption-1-semibold text-text-secondary">
+                      <p className={cx("text-caption-1-semibold text-text-secondary", i > 0 && "mt-1 border-t border-border-table pt-2")}>
                         {part.title}
-                        <span className="ms-1 font-normal text-text-tertiary">· tab yang boleh dibuka di halaman Tetapan</span>
+                        <span className="ms-1 font-normal text-text-tertiary">· {TAB_TITLE[resource]?.note}</span>
                       </p>
                     )}
                     <div className="grid gap-1 sm:grid-cols-2">
