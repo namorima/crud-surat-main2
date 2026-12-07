@@ -47,7 +47,7 @@ interface AddEditFormProps {
   handleJenisBayaranChange: (value: string) => void
   /** Nama Kontraktor choices for PIECERATE: the Daripada's PIECERATE kontrak */
   getPiecerateKontraktors: () => string[]
-  /** Nama Kontraktor choices for LEBIH 5K: every contractor in Tetapan → Kontraktor */
+  /** Nama Kontraktor choices for LEBIH 5K: every contractor in Kerja → Kontraktor */
   getSemuaKontraktors: () => string[]
   getAvailableKontraks: () => string[]
   getAvailableKategoris: () => string[]
@@ -484,7 +484,7 @@ export function AddEditForm({
                   hint={
                     semuaKontraktor.length
                       ? "Bayaran lebih RM5,000 tanpa kontrak. Taip untuk cari kontraktor."
-                      : "Tiada kontraktor lagi (daftar di Tetapan → Kontraktor)."
+                      : "Tiada kontraktor lagi (daftar di Kerja → Kontraktor)."
                   }
                 >
                   <Popover open={kontraktorSearchOpen} onOpenChange={setKontraktorSearchOpen}>
@@ -546,7 +546,7 @@ export function AddEditForm({
                       ? "Pilih Daripada dahulu."
                       : kontraktorOptions.length
                         ? "Kontraktor PIECERATE bagi kawasan ini. Tidak memerlukan No Kontrak."
-                        : "Tiada kontrak PIECERATE aktif untuk kawasan ini (daftar di Tetapan → Kontrak)."
+                        : "Tiada kontrak PIECERATE aktif untuk kawasan ini (daftar di Kerja → Kontrak)."
                   }
                 >
                   <Select

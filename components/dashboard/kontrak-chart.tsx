@@ -26,6 +26,7 @@ export function KontrakChart({
   allBayaran,
   period,
   showKawasan = true,
+  openKey = OPEN_KEY,
   className,
 }: {
   bayaran: Bayaran[]
@@ -33,6 +34,8 @@ export function KontrakChart({
   period: Period
   /** Off when one kawasan is filtered: every row is that kawasan */
   showKawasan?: boolean
+  /** sessionStorage key for the kontrak to reopen on coming back (one per page) */
+  openKey?: string
   className?: string
 }) {
   const [showAll, setShowAll] = useState(false)
@@ -61,12 +64,12 @@ export function KontrakChart({
     if (!all.length) return
     let key: string | null = null
     try {
-      key = sessionStorage.getItem(OPEN_KEY)
-      sessionStorage.removeItem(OPEN_KEY)
+      key = sessionStorage.getItem(openKey)
+      sessionStorage.removeItem(openKey)
     } catch {}
     const row = key ? all.find((r) => r.key === key) : undefined
     if (row) setSelected(row)
-  }, [all])
+  }, [all, openKey])
   const rows = all
   const shown = showAll ? rows : rows.slice(0, SHOWN)
   const top = Math.max(0, ...rows.map((r) => r.paid + r.unpaid))
@@ -165,7 +168,7 @@ export function KontrakChart({
           // The Bayaran page shows the record from these rows at once
           saveBayaranSeed(allBayaran)
           try {
-            if (selected) sessionStorage.setItem(OPEN_KEY, selected.key)
+            if (selected) sessionStorage.setItem(openKey, selected.key)
           } catch {}
           router.push(`/dashboard/bayaran?buka=${encodeURIComponent(b.id)}&dari=dashboard`)
         }}

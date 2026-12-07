@@ -18,8 +18,6 @@ import { ShareLinkForm } from "@/components/share/ShareLinkForm"
 import { ShareLinkTable } from "@/components/share/ShareLinkTable"
 import { FailManager } from "@/components/tetapan/FailManager"
 import { LockerManager } from "@/components/tetapan/LockerManager"
-import { KontrakManager } from "@/components/tetapan/KontrakManager"
-import { KontraktorManager } from "@/components/tetapan/KontraktorManager"
 import { KawasanManager } from "@/components/tetapan/KawasanManager"
 
 export default function TetapanPage() {
@@ -44,7 +42,8 @@ export default function TetapanPage() {
   const userUnit = user?.role || ""
 
   // Tabs this role may open (Role & Permissions → Tetapan "Tab ..." permissions)
-  const allowedTabs = tetapanTabs(user?.permissions, user?.role)
+  // Kontrak and Kontraktor moved to the Kerja page (same permissions)
+  const allowedTabs = tetapanTabs(user?.permissions, user?.role).filter((t) => t !== "kontrak" && t !== "kontraktor")
   const canTab = (id: TetapanTabId) => allowedTabs.includes(id)
 
   const [tab, setTab] = useState<string>("setup-fail")
@@ -197,8 +196,6 @@ export default function TetapanPage() {
                 Pautan Kongsi
               </Tab>
             )}
-            {canTab("kontrak") && <Tab id="kontrak">Kontrak</Tab>}
-            {canTab("kontraktor") && <Tab id="kontraktor">Kontraktor</Tab>}
             {canTab("kawasan") && <Tab id="kawasan">Kawasan</Tab>}
           </TabList>
         </div>
@@ -266,18 +263,6 @@ export default function TetapanPage() {
                 />
               </DialogContent>
             </Dialog>
-          </TabPanel>
-        )}
-
-        {canTab("kontrak") && (
-          <TabPanel id="kontrak">
-            <KontrakManager canEdit={Boolean(canEditTetapan)} />
-          </TabPanel>
-        )}
-
-        {canTab("kontraktor") && (
-          <TabPanel id="kontraktor">
-            <KontraktorManager canEdit={Boolean(canEditTetapan)} />
           </TabPanel>
         )}
 
