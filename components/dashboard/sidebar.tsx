@@ -2,6 +2,7 @@
 
 import { useAuth } from "@/lib/auth-provider"
 import {
+  RiBriefcase4Line,
   RiCloseLine,
   RiDownload2Line,
   RiDonutChartFill,
@@ -17,6 +18,7 @@ import {
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { hasPermission } from "@/lib/rbac"
+import { tetapanTabs, type TetapanTabId } from "@/lib/tetapan-tabs"
 import type { PermissionCheck } from "@/types/rbac"
 import { useEffect, useState, type ComponentType, type ReactNode } from "react"
 import { useToast } from "@/hooks/use-toast"
@@ -34,7 +36,12 @@ type NavigationItem = {
   /** Also shown when the user has any of these (e.g. Dashboard absorbed Statistik). */
   alsoPermissions?: PermissionCheck[]
   legacyRoles?: string[] // For backward compatibility
+  /** Extra check after the permission one passes (e.g. a page whose tabs have their own permissions). */
+  visible?: (permissions: PermissionCheck[] | undefined, role: string | undefined) => boolean
 }
+
+// Tetapan tabs that moved to the Kerja page
+const KERJA_TABS: TetapanTabId[] = ["kontrak", "kontraktor"]
 
 const navigation: NavigationItem[] = [
   {
@@ -59,6 +66,19 @@ const navigation: NavigationItem[] = [
     legacyRoles: ["semua", "Super Admin", "PERLADANGAN", "PENGURUS", "KEWANGAN"]
   },
   {
+    // Rumusan (bayaran per kontrak) with bayaran:view; Kontrak / Kontraktor with
+    // their Tetapan tab permissions (tetapan:tab_kontrak / tab_kontraktor)
+    name: "Kerja",
+    href: "/dashboard/kerja",
+    icon: RiBriefcase4Line,
+    requiredPermission: { resource: 'bayaran', action: 'view' },
+    alsoPermissions: [{ resource: 'tetapan', action: 'tab_kontrak' }, { resource: 'tetapan', action: 'tab_kontraktor' }, { resource: 'tetapan', action: 'manage_all_units' }],
+    legacyRoles: ["semua", "Super Admin", "PERLADANGAN", "PENGURUS"],
+    visible: (permissions, role) =>
+      (permissions ?? []).some((p) => p.resource === "bayaran" && p.action === "view") ||
+      tetapanTabs(permissions, role).some((t) => KERJA_TABS.includes(t)),
+  },
+  {
     name: "Pengguna",
     href: "/dashboard/pengguna",
     icon: RiTeamLine,
@@ -79,7 +99,9 @@ const navigation: NavigationItem[] = [
     href: "/dashboard/tetapan",
     icon: RiSettings4Line,
     requiredPermission: { resource: 'tetapan', action: 'view' },
-    legacyRoles: ["semua", "Super Admin", "admin", "PERLADANGAN", "PENGURUS", "KEWANGAN", "PEMASARAN", "PERANCANG", "MSPO"]
+    legacyRoles: ["semua", "Super Admin", "admin", "PERLADANGAN", "PENGURUS", "KEWANGAN", "PEMASARAN", "PERANCANG", "MSPO"],
+    // Hidden when Kontrak / Kontraktor (now under Kerja) were the role's only tabs
+    visible: (permissions, role) => tetapanTabs(permissions, role).some((t) => !KERJA_TABS.includes(t)),
   },
 ]
 
@@ -97,8 +119,9 @@ export function useNavigation(): NavigationItem[] {
 
     // Check RBAC permissions first
     if (user?.permissions && user.permissions.length > 0) {
-      return [item.requiredPermission, ...(item.alsoPermissions ?? [])].some((check) =>
-        hasPermission(user.permissions!, check)
+      return (
+        [item.requiredPermission, ...(item.alsoPermissions ?? [])].some((check) => hasPermission(user.permissions!, check)) &&
+        (!item.visible || item.visible(user.permissions, user.role))
       )
     }
 
