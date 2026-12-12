@@ -13,7 +13,7 @@ import { uploadToImgBB } from "@/lib/imgbb-service"
 import { kontrakShareImage, kontrakShareText } from "@/lib/kontrak-share"
 import { cx } from "@/utils/cx"
 
-export type KontrakInfo = { kerja: string; nilaiKontrak: number | null; wcp?: number | null }
+export type KontrakInfo = { kerja: string; nilaiKontrak: number | null; wcp?: number | null; jenisKerja?: string }
 
 const rm = (n: number) => formatRM(n)
 
