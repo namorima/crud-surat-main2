@@ -10,6 +10,7 @@ import { Tab, TabList, TabPanel, Tabs } from "@/components/base/tabs/tabs"
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control"
 import { BarList, ChartCard, KpiTile, type Kpi } from "@/components/dashboard/charts"
 import { KontrakChart } from "@/components/dashboard/kontrak-chart"
+import type { KontrakInfo } from "@/components/dashboard/kontrak-detail-dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { KontrakManager } from "@/components/tetapan/KontrakManager"
 import { KontraktorManager } from "@/components/tetapan/KontraktorManager"
@@ -26,6 +27,9 @@ const ALL = "__all"
 const KAWASAN_KEY = "kerja:rumusan:kawasan"
 // The kontrak whose detail was open when a Rekod Bayaran was opened from Rumusan
 const OPEN_KEY = "kerja:kontrak:buka"
+const OPEN_KEY_SEBUTHARGA = "kerja:sebutharga:buka"
+const SEBUTHARGA = "SEBUTHARGA"
+const isSebuthargaRow = (kategori: string | undefined) => (kategori || "").trim().toUpperCase() === SEBUTHARGA
 
 /**
  * Kerja: Rumusan (bayaran per kontrak, the default tab), and the Kontrak and
@@ -122,6 +126,15 @@ function Rumusan() {
   const [error, setError] = useState<string | null>(null)
   const [period, setPeriod] = useState<Period>("12m")
   const [kawasan, setKawasan] = useState(ALL)
+  // Nilai Kontrak, Kerja and Jenis Kerja per kawasan and no kontrak, shared by both kontrak charts
+  const [info, setInfo] = useState<Record<string, Record<string, KontrakInfo>>>({})
+
+  useEffect(() => {
+    fetch("/api/bayaran-form-data")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => data?.kontrakInfoByKawasan && setInfo(data.kontrakInfoByKawasan))
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     try {
@@ -166,6 +179,9 @@ function Rumusan() {
   ]
   const byKawasan = useMemo(() => groupRows(rows, (r) => r.kawasan), [rows])
   const byKategori = useMemo(() => groupRows(rows, (r) => r.kategori), [rows])
+  // Kerja kategori SEBUTHARGA (by the bayaran's kategori)
+  const sebutRows = useMemo(() => rows.filter((r) => isSebuthargaRow(r.kategori)), [rows])
+  const sebutBayaran = useMemo(() => bayaranShown.filter((b) => isSebuthargaRow(b.kategori)), [bayaranShown])
   const byKontraktor = useMemo(() => groupRows(rows, (r) => r.kontraktor || "Tiada kontraktor"), [rows])
 
   return (
@@ -220,7 +236,21 @@ function Rumusan() {
               period={period}
               showKawasan={kawasanShown === ALL}
               openKey={OPEN_KEY}
+              info={info}
               className="col-span-2 xl:col-span-4"
+            />
+            <SebuthargaRingkasan rows={sebutRows} info={info} className="col-span-2" />
+            <KontrakChart
+              bayaran={sebutBayaran}
+              allBayaran={source}
+              period={period}
+              showKawasan={kawasanShown === ALL}
+              openKey={OPEN_KEY_SEBUTHARGA}
+              info={info}
+              title="Sebutharga mengikut No Kontrak"
+              caption="Bayaran kerja kategori SEBUTHARGA. Klik kontrak untuk butiran bayaran."
+              empty="Tiada bayaran kerja Sebutharga dalam tempoh dan tapisan ini."
+              className="col-span-2"
             />
             {kawasanShown === ALL && (
               <ChartCard title="Mengikut kawasan" caption="Jumlah bayaran berkontrak" className="col-span-2">
@@ -237,5 +267,117 @@ function Rumusan() {
         </Skeleton>
       )}
     </div>
+  )
+}
+
+/**
+ * Kerja kategori SEBUTHARGA: totals of its kontrak in the period, the share of
+ * their Nilai Kontrak already claimed, and a paid / unpaid bar per Jenis Kerja
+ * (SEBUTHARGA KAWASAN / NEGERI, from Kerja → Kontrak).
+ */
+function SebuthargaRingkasan({
+  rows,
+  info,
+  className,
+}: {
+  rows: KontrakRow[]
+  info: Record<string, Record<string, KontrakInfo>>
+  className?: string
+}) {
+  const paid = rows.reduce((t, r) => t + r.paid, 0)
+  const unpaid = rows.reduce((t, r) => t + r.unpaid, 0)
+  // Nilai Kontrak of the kontrak that have one, against what those kontrak claimed
+  let nilai = 0
+  let dituntut = 0
+  const byJenis = new Map<string, { paid: number; unpaid: number; count: number }>()
+  for (const r of rows) {
+    const i = info[r.kawasan]?.[r.noKontrak]
+    if (i?.nilaiKontrak) {
+      nilai += i.nilaiKontrak
+      dituntut += r.paid + r.unpaid
+    }
+    const jenis = i?.jenisKerja || "Tiada jenis kerja"
+    const g = byJenis.get(jenis) ?? { paid: 0, unpaid: 0, count: 0 }
+    g.paid += r.paid
+    g.unpaid += r.unpaid
+    g.count += 1
+    byJenis.set(jenis, g)
+  }
+  const jenis = [...byJenis.entries()].sort((a, b) => b[1].paid + b[1].unpaid - (a[1].paid + a[1].unpaid))
+  const top = Math.max(0, ...jenis.map(([, g]) => g.paid + g.unpaid))
+  const stats = [
+    { label: "Kontrak", value: rows.length.toLocaleString("en-MY") },
+    { label: "Jumlah bayaran", value: formatRM(paid + unpaid, true) },
+    { label: "Sudah dibayar", value: formatRM(paid, true) },
+    { label: "Belum dibayar", value: formatRM(unpaid, true) },
+  ]
+
+  return (
+    <ChartCard title="Kerja Sebutharga" caption="Kontrak kategori SEBUTHARGA yang ada bayaran dalam tempoh ini" className={className}>
+      {rows.length === 0 ? (
+        <p className="py-4 text-center text-caption-1-regular text-text-tertiary">Tiada bayaran kerja Sebutharga dalam tempoh dan tapisan ini.</p>
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+            {stats.map((s) => (
+              <div key={s.label} className="flex min-w-0 flex-col">
+                <dt className="truncate text-caption-1-regular text-text-secondary">{s.label}</dt>
+                <dd className="truncate text-headline-semibold text-text-primary tabular-nums">{s.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {nilai > 0 && (
+            <div className="flex flex-col gap-1">
+              <div className="flex items-baseline justify-between gap-3 text-caption-1-regular text-text-secondary">
+                <span>Dituntut daripada Nilai Kontrak</span>
+                <span className="shrink-0 font-semibold tabular-nums">
+                  <span className={dituntut > nilai ? "text-text-destructive" : "text-text-primary"}>{Math.round((dituntut / nilai) * 100)}%</span>
+                  <span className="ms-1 font-normal text-text-tertiary">· {formatRM(dituntut, true)} / {formatRM(nilai, true)}</span>
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-[var(--viz-track)]" aria-hidden>
+                <div
+                  className="motion-bar h-full rounded-full"
+                  style={{ width: `${Math.min(100, (dituntut / nilai) * 100)}%`, background: "var(--viz-1)" }}
+                />
+              </div>
+            </div>
+          )}
+          <div className="flex flex-col gap-2.5 border-t border-border-table pt-3">
+            <p className="text-caption-1-semibold text-text-secondary">Mengikut jenis kerja</p>
+            <ul className="flex flex-col gap-2.5">
+              {jenis.map(([label, g], i) => (
+                <li
+                  key={label}
+                  className="flex flex-col gap-1"
+                  title={`${label}: dibayar ${formatRM(g.paid)}, belum dibayar ${formatRM(g.unpaid)}`}
+                >
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 text-caption-1-medium text-text-primary">{label}</span>
+                    <span className="shrink-0 text-right text-caption-1-semibold text-text-primary tabular-nums">
+                      {formatRM(g.paid + g.unpaid, true)}
+                      <span className="ms-1 font-normal text-text-tertiary">· {g.count} kontrak</span>
+                    </span>
+                  </div>
+                  <div className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--viz-track)]" aria-hidden>
+                    <div
+                      className="motion-bar h-full"
+                      style={{ width: `${top ? (g.paid / top) * 100 : 0}%`, background: "var(--viz-1)", animationDelay: `${i * 40}ms` }}
+                    />
+                    <div
+                      className="motion-bar h-full"
+                      style={{ width: `${top ? (g.unpaid / top) * 100 : 0}%`, background: "var(--viz-2)", animationDelay: `${i * 40}ms` }}
+                    />
+                  </div>
+                  <span className="text-caption-2-regular text-text-tertiary tabular-nums">
+                    Dibayar {formatRM(g.paid, true)} · Belum {formatRM(g.unpaid, true)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+    </ChartCard>
   )
 }

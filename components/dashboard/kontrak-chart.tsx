@@ -27,6 +27,10 @@ export function KontrakChart({
   period,
   showKawasan = true,
   openKey = OPEN_KEY,
+  info: infoProp,
+  title = "Bayaran mengikut No Kontrak",
+  caption = "Ikut kawasan; rekod tanpa No Kontrak (cth. Piecerate) dan rekod batal tidak dikira. Klik kontrak untuk butiran bayaran.",
+  empty = "Tiada bayaran berkontrak dalam tempoh dan tapisan ini.",
   className,
 }: {
   bayaran: Bayaran[]
@@ -36,10 +40,16 @@ export function KontrakChart({
   showKawasan?: boolean
   /** sessionStorage key for the kontrak to reopen on coming back (one per page) */
   openKey?: string
+  /** Kontrak info already loaded by the page; the chart fetches it itself when left out */
+  info?: Record<string, Record<string, KontrakInfo>>
+  title?: string
+  caption?: string
+  empty?: string
   className?: string
 }) {
   const [showAll, setShowAll] = useState(false)
-  const [info, setInfo] = useState<Record<string, Record<string, KontrakInfo>>>({})
+  const [fetched, setInfo] = useState<Record<string, Record<string, KontrakInfo>>>({})
+  const info = infoProp ?? fetched
   // The kontrak whose bayaran are shown in the detail dialog
   const [selected, setSelected] = useState<KontrakRow | null>(null)
   const router = useRouter()
@@ -50,12 +60,13 @@ export function KontrakChart({
   }, [selected, router])
 
   useEffect(() => {
+    if (infoProp) return
     // Nilai Kontrak per kawasan and no kontrak; the chart works without it
     fetch("/api/bayaran-form-data")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => data?.kontrakInfoByKawasan && setInfo(data.kontrakInfoByKawasan))
       .catch(() => {})
-  }, [])
+  }, [infoProp])
 
   const all = useMemo(() => kontrakBayaran(bayaran, period), [bayaran, period])
 
@@ -77,8 +88,8 @@ export function KontrakChart({
 
   return (
     <ChartCard
-      title="Bayaran mengikut No Kontrak"
-      caption="Ikut kawasan; rekod tanpa No Kontrak (cth. Piecerate) dan rekod batal tidak dikira. Klik kontrak untuk butiran bayaran."
+      title={title}
+      caption={caption}
       className={className}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -89,7 +100,7 @@ export function KontrakChart({
       </div>
 
       {rows.length === 0 || top <= 0 ? (
-        <p className="py-4 text-center text-caption-1-regular text-text-tertiary">Tiada bayaran berkontrak dalam tempoh dan tapisan ini.</p>
+        <p className="py-4 text-center text-caption-1-regular text-text-tertiary">{empty}</p>
       ) : (
         <>
           <ul className="flex flex-col gap-3">
