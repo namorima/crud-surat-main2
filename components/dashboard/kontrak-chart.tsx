@@ -31,6 +31,7 @@ export function KontrakChart({
   title = "Bayaran mengikut No Kontrak",
   caption = "Ikut kawasan; rekod tanpa No Kontrak (cth. Piecerate) dan rekod batal tidak dikira. Klik kontrak untuk butiran bayaran.",
   empty = "Tiada bayaran berkontrak dalam tempoh dan tapisan ini.",
+  rows: rowsProp,
   className,
 }: {
   bayaran: Bayaran[]
@@ -45,6 +46,11 @@ export function KontrakChart({
   title?: string
   caption?: string
   empty?: string
+  /**
+   * Kontrak to list instead of those built from `bayaran` (e.g. every kontrak of
+   * a kategori from Kerja → Kontrak, with or without bayaran)
+   */
+  rows?: KontrakRow[]
   className?: string
 }) {
   const [showAll, setShowAll] = useState(false)
@@ -68,7 +74,8 @@ export function KontrakChart({
       .catch(() => {})
   }, [infoProp])
 
-  const all = useMemo(() => kontrakBayaran(bayaran, period), [bayaran, period])
+  const built = useMemo(() => (rowsProp ? [] : kontrakBayaran(bayaran, period)), [rowsProp, bayaran, period])
+  const all = rowsProp ?? built
 
   // Back from a Rekod Bayaran opened in the detail: show that kontrak again
   useEffect(() => {
@@ -99,7 +106,7 @@ export function KontrakChart({
         </div>
       </div>
 
-      {rows.length === 0 || top <= 0 ? (
+      {rows.length === 0 || (!rowsProp && top <= 0) ? (
         <p className="py-4 text-center text-caption-1-regular text-text-tertiary">{empty}</p>
       ) : (
         <>
@@ -132,21 +139,21 @@ export function KontrakChart({
                     </span>
                     <span className="shrink-0 text-right text-caption-1-semibold text-text-primary tabular-nums">
                       {formatRM(total, true)}
-                      <span className="ms-1 font-normal text-text-tertiary">· {row.count} rekod</span>
+                      <span className="ms-1 font-normal text-text-tertiary">· {row.count ? `${row.count} rekod` : "belum mohon"}</span>
                     </span>
                   </div>
                   <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--viz-track)]" aria-hidden>
                     <div
                       className="motion-bar h-full"
-                      style={{ width: `${(row.paid / top) * 100}%`, background: "var(--viz-1)", animationDelay: `${Math.min(i, 8) * 40}ms` }}
+                      style={{ width: `${top ? (row.paid / top) * 100 : 0}%`, background: "var(--viz-1)", animationDelay: `${Math.min(i, 8) * 40}ms` }}
                     />
                     <div
                       className="motion-bar h-full"
-                      style={{ width: `${(row.unpaid / top) * 100}%`, background: "var(--viz-2)", animationDelay: `${Math.min(i, 8) * 40}ms` }}
+                      style={{ width: `${top ? (row.unpaid / top) * 100 : 0}%`, background: "var(--viz-2)", animationDelay: `${Math.min(i, 8) * 40}ms` }}
                     />
                   </div>
                   <span className="text-caption-2-regular text-text-tertiary tabular-nums">
-                    Dibayar {formatRM(row.paid, true)} · Belum {formatRM(row.unpaid, true)}
+                    {row.count ? `Dibayar ${formatRM(row.paid, true)} · Belum ${formatRM(row.unpaid, true)}` : "Belum ada permohonan bayaran"}
                     {used !== null && (
                       <span className={cx(used > 100 && "font-medium text-text-destructive")}>
                         {" "}
