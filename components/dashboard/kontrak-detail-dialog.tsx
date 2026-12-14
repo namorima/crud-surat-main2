@@ -13,7 +13,17 @@ import { uploadToImgBB } from "@/lib/imgbb-service"
 import { kontrakShareImage, kontrakShareText } from "@/lib/kontrak-share"
 import { cx } from "@/utils/cx"
 
-export type KontrakInfo = { kerja: string; nilaiKontrak: number | null; wcp?: number | null; jenisKerja?: string }
+export type KontrakInfo = {
+  kerja: string
+  nilaiKontrak: number | null
+  wcp?: number | null
+  jenisKerja?: string
+  /** Kerja → Kontrak fields of the kontrak (kawasan + no kontrak) */
+  kategori?: string
+  /** AKTIF when any of its rows is AKTIF, else the first row's status */
+  status?: string
+  namaKontraktor?: string
+}
 
 const rm = (n: number) => formatRM(n)
 
@@ -89,6 +99,12 @@ export function KontrakDetailDialog({
                   style={{ width: `${Math.min(100, peratus)}%`, background: peratus > 100 ? undefined : "var(--viz-1)" }}
                 />
               </div>
+            )}
+
+            {detail.rows.length === 0 && (
+              <p className="rounded-2xl border border-border-table px-4 py-6 text-center text-caption-1-regular text-text-tertiary">
+                Belum ada permohonan bayaran bagi kontrak ini.
+              </p>
             )}
 
             {/* md+: table */}
