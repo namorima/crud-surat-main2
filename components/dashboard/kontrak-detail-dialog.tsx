@@ -1,12 +1,15 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { RiLoader4Line, RiShareLine } from "@remixicon/react"
+import { RiArrowDownSLine, RiLoader4Line, RiShareLine } from "@remixicon/react"
 import { toast } from "sonner"
 import type { Bayaran } from "@/types/bayaran"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/base/buttons/button"
 import { Chip } from "@/components/base/badges/chip"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import type { Kontraktor } from "@/types/kontraktor"
+import { formatNomborAkaun } from "@/lib/kontraktor-input"
 import { dialogBodyClass, dialogFooterClass, dialogFrameClass, dialogHeaderClass } from "@/components/dashboard/form-field"
 import { formatRM, isPaid, kontrakDetail, parseAmount, type KontrakRow } from "@/lib/dashboard-stats"
 import { uploadToImgBB } from "@/lib/imgbb-service"
@@ -23,6 +26,8 @@ export type KontrakInfo = {
   /** AKTIF when any of its rows is AKTIF, else the first row's status */
   status?: string
   namaKontraktor?: string
+  /** No Purchase Order */
+  noPo?: string
 }
 
 const rm = (n: number) => formatRM(n)
@@ -72,10 +77,21 @@ export function KontrakDetailDialog({
     <Dialog open={!!row} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={cx(dialogFrameClass, "sm:max-w-4xl")}>
         <DialogHeader className={dialogHeaderClass}>
-          <DialogTitle className="pr-8 text-headline-semibold text-text-primary">No Kontrak {row?.noKontrak}</DialogTitle>
-          <DialogDescription className="text-caption-1-regular text-text-secondary">
-            {[row?.kawasan, row?.kontraktor].filter(Boolean).join(" · ")}
-            {info?.kerja && <span className="block">{info.kerja}</span>}
+          <DialogTitle className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 pr-8 text-headline-semibold text-text-primary">
+            <span>No Kontrak {row?.noKontrak}</span>
+            <span className="text-body-regular text-text-secondary">
+              No PO <span className="font-semibold text-text-primary">{info?.noPo || "-"}</span>
+            </span>
+          </DialogTitle>
+          <DialogDescription asChild>
+            <div className="text-caption-1-regular text-text-secondary">
+              <span>
+                {row?.kawasan}
+                {row?.kawasan && row?.kontraktor && " · "}
+                {row?.kontraktor && <KontraktorLink nama={row.kontraktor} />}
+              </span>
+              {info?.kerja && <span className="block">{info.kerja}</span>}
+            </div>
           </DialogDescription>
         </DialogHeader>
 
@@ -278,5 +294,67 @@ function PaidChip({ b }: { b: Bayaran }) {
     <Chip variant="caption" color="gray">
       {b.statusBayaran || "Belum"}
     </Chip>
+  )
+}
+
+type KontraktorState = { status: "loading" } | { status: "error"; message: string } | { status: "ok"; data: Kontraktor }
+
+/** The contractor's name as a button: opens its vendor and bank details (Kerja → Kontraktor). */
+function KontraktorLink({ nama }: { nama: string }) {
+  const [state, setState] = useState<KontraktorState | null>(null)
+  const load = () => {
+    if (state?.status === "ok" || state?.status === "loading") return
+    setState({ status: "loading" })
+    fetch(`/api/kontraktor/maklumat?nama=${encodeURIComponent(nama)}`)
+      .then(async (res) => {
+        const body = await res.json().catch(() => ({}))
+        if (!res.ok) throw new Error(body?.error || "Gagal memuatkan maklumat kontraktor")
+        setState({ status: "ok", data: body as Kontraktor })
+      })
+      .catch((e: Error) => setState({ status: "error", message: e.message }))
+  }
+  const fields =
+    state?.status === "ok"
+      ? [
+          { label: "No Vendor", value: state.data.noVendor },
+          { label: "Nama Akaun", value: state.data.namaAkaun },
+          { label: "Nombor Akaun", value: formatNomborAkaun(state.data.nomborAkaun) },
+          { label: "Jenis Bank", value: state.data.jenisBank },
+        ]
+      : []
+
+  return (
+    <Popover onOpenChange={(open) => open && load()}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex items-center gap-0.5 rounded font-medium text-accent-600 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring dark:text-accent-400"
+          title="Lihat maklumat kontraktor"
+        >
+          {nama}
+          <RiArrowDownSLine className="size-3.5" aria-hidden />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 p-3">
+        <p className="text-caption-1-medium text-text-secondary">Maklumat Kontraktor</p>
+        <p className="mt-0.5 text-body-semibold text-text-primary [overflow-wrap:anywhere]">{nama}</p>
+        {state?.status === "loading" && (
+          <p className="mt-3 flex items-center gap-2 text-caption-1-regular text-text-secondary">
+            <RiLoader4Line className="size-4 animate-spin" aria-hidden /> Memuatkan…
+          </p>
+        )}
+        {state?.status === "error" && <p className="mt-3 text-caption-1-regular text-text-secondary">{state.message}</p>}
+        {state?.status === "ok" && (
+          <dl className="mt-3 flex flex-col gap-2">
+            {fields.map((f) => (
+              <div key={f.label} className="flex flex-col">
+                <dt className="text-caption-2-regular text-text-tertiary">{f.label}</dt>
+                <dd className="text-body-regular text-text-primary tabular-nums [overflow-wrap:anywhere]">{f.value || "-"}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }
