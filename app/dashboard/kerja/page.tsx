@@ -25,11 +25,16 @@ type KerjaTab = "rumusan" | "kontrak" | "kontraktor"
 
 const ALL = "__all"
 const KAWASAN_KEY = "kerja:rumusan:kawasan"
+const STATUS_KEY = "kerja:rumusan:status"
+const KONTRAK_STATUS = ["AKTIF", "SELESAI", "TIDAK AKTIF"] as const
 // The kontrak whose detail was open when a Rekod Bayaran was opened from Rumusan
 const OPEN_KEY = "kerja:kontrak:buka"
 const OPEN_KEY_SEBUTHARGA = "kerja:sebutharga:buka"
 const SEBUTHARGA = "SEBUTHARGA"
 const isSebuthargaRow = (kategori: string | undefined) => (kategori || "").trim().toUpperCase() === SEBUTHARGA
+/** The KontrakRow key of a bayaran (kawasan + no kontrak, upper case) */
+const bayaranKey = (b: Bayaran) => `${(b.daripada || "").trim().toUpperCase() || "TIDAK DIKETAHUI"}|${(b.noKontrak || "").trim().toUpperCase()}`
+type Indexed = { kawasan: string; noKontrak: string; info: KontrakInfo }
 
 /**
  * Kerja: Rumusan (bayaran per kontrak, the default tab), and the Kontrak and
@@ -126,6 +131,7 @@ function Rumusan() {
   const [error, setError] = useState<string | null>(null)
   const [period, setPeriod] = useState<Period>("12m")
   const [kawasan, setKawasan] = useState(ALL)
+  const [status, setStatus] = useState(ALL)
   // Nilai Kontrak, Kerja and Jenis Kerja per kawasan and no kontrak, shared by both kontrak charts
   const [info, setInfo] = useState<Record<string, Record<string, KontrakInfo>>>({})
 
@@ -139,6 +145,7 @@ function Rumusan() {
   useEffect(() => {
     try {
       setKawasan(localStorage.getItem(KAWASAN_KEY) || ALL)
+      setStatus(localStorage.getItem(STATUS_KEY) || ALL)
     } catch {}
     let cancelled = false
     fetch("/api/bayaran")
@@ -158,14 +165,41 @@ function Rumusan() {
   }, [])
 
   const source = loading ? SAMPLE_BAYARAN : bayaran
+  // Every kontrak of Kerja → Kontrak, keyed like KontrakRow.key
+  const kontrakIndex = useMemo(() => {
+    const map = new Map<string, Indexed>()
+    for (const [k, byNo] of Object.entries(info)) {
+      const kaw = k.trim().toUpperCase()
+      for (const [no, i] of Object.entries(byNo)) {
+        const noKontrak = no.trim().toUpperCase()
+        if (kaw && noKontrak) map.set(`${kaw}|${noKontrak}`, { kawasan: kaw, noKontrak, info: i })
+      }
+    }
+    return map
+  }, [info])
+  const statusShown = (KONTRAK_STATUS as readonly string[]).includes(status) ? status : ALL
+  // A kontrak not in Kerja → Kontrak has no status: shown only under Semua status
+  const statusOk = (key: string) => {
+    if (statusShown === ALL) return true
+    const k = kontrakIndex.get(key)
+    return Boolean(k) && (k!.info.status || "AKTIF") === statusShown
+  }
   const allRows = useMemo(() => kontrakBayaran(source, period), [source, period])
-  const kawasanOptions = useMemo(() => [...new Set(allRows.map((r) => r.kawasan))].sort(), [allRows])
-  // A saved kawasan with no kontrak in this period falls back to all
+  const kawasanOptions = useMemo(
+    () => [...new Set([...allRows.map((r) => r.kawasan), ...[...kontrakIndex.values()].map((k) => k.kawasan)])].sort(),
+    [allRows, kontrakIndex],
+  )
+  // A saved kawasan with no kontrak falls back to all
   const kawasanShown = kawasan !== ALL && kawasanOptions.includes(kawasan) ? kawasan : ALL
-  const rows = kawasanShown === ALL ? allRows : allRows.filter((r) => r.kawasan === kawasanShown)
+  const rows = allRows.filter((r) => (kawasanShown === ALL || r.kawasan === kawasanShown) && statusOk(r.key))
   const bayaranShown = useMemo(
-    () => (kawasanShown === ALL ? source : source.filter((b) => (b.daripada || "").trim().toUpperCase() === kawasanShown)),
-    [source, kawasanShown],
+    () =>
+      source.filter((b) => {
+        if (kawasanShown !== ALL && (b.daripada || "").trim().toUpperCase() !== kawasanShown) return false
+        return statusOk(bayaranKey(b))
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [source, kawasanShown, statusShown, kontrakIndex],
   )
 
   const paid = rows.reduce((t, r) => t + r.paid, 0)
@@ -179,9 +213,33 @@ function Rumusan() {
   ]
   const byKawasan = useMemo(() => groupRows(rows, (r) => r.kawasan), [rows])
   const byKategori = useMemo(() => groupRows(rows, (r) => r.kategori), [rows])
-  // Kerja kategori SEBUTHARGA (by the bayaran's kategori)
-  const sebutRows = useMemo(() => rows.filter((r) => isSebuthargaRow(r.kategori)), [rows])
-  const sebutBayaran = useMemo(() => bayaranShown.filter((b) => isSebuthargaRow(b.kategori)), [bayaranShown])
+  // Kerja kategori SEBUTHARGA: every such kontrak of Kerja → Kontrak (with or
+  // without bayaran), plus kontrak whose bayaran carry that kategori
+  const sebutRows = useMemo(() => {
+    const isSebut = (r: KontrakRow) => isSebuthargaRow(kontrakIndex.get(r.key)?.info.kategori || r.kategori)
+    const map = new Map(rows.filter(isSebut).map((r) => [r.key, r]))
+    for (const [key, k] of kontrakIndex) {
+      if (map.has(key) || !isSebuthargaRow(k.info.kategori)) continue
+      if (kawasanShown !== ALL && k.kawasan !== kawasanShown) continue
+      if (!statusOk(key)) continue
+      map.set(key, {
+        key,
+        kawasan: k.kawasan,
+        noKontrak: k.noKontrak,
+        kontraktor: (k.info.namaKontraktor || "").trim().toUpperCase(),
+        kategori: k.info.kategori || SEBUTHARGA,
+        paid: 0,
+        unpaid: 0,
+        count: 0,
+      })
+    }
+    return [...map.values()].sort((a, b) => b.paid + b.unpaid - (a.paid + a.unpaid) || a.noKontrak.localeCompare(b.noKontrak))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, kontrakIndex, kawasanShown, statusShown])
+  const sebutBayaran = useMemo(() => {
+    const keys = new Set(sebutRows.map((r) => r.key))
+    return bayaranShown.filter((b) => keys.has(bayaranKey(b)))
+  }, [bayaranShown, sebutRows])
   const byKontraktor = useMemo(() => groupRows(rows, (r) => r.kontraktor || "Tiada kontraktor"), [rows])
 
   return (
@@ -197,28 +255,52 @@ function Rumusan() {
           <SegmentedControlItem id="year">Tahun ini</SegmentedControlItem>
           <SegmentedControlItem id="all">Semua</SegmentedControlItem>
         </SegmentedControl>
-        <Select
-          value={kawasanShown}
-          onValueChange={(v) => {
-            if (!v) return
-            setKawasan(v)
-            try {
-              localStorage.setItem(KAWASAN_KEY, v)
-            } catch {}
-          }}
-        >
-          <SelectTrigger aria-label="Tapis kawasan" className={cx("h-8 w-full sm:w-[200px]", kawasanShown !== ALL && "ring-border-button-active")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>Semua kawasan</SelectItem>
-            {kawasanOptions.map((k) => (
-              <SelectItem key={k} value={k}>
-                {k}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <Select
+            value={kawasanShown}
+            onValueChange={(v) => {
+              if (!v) return
+              setKawasan(v)
+              try {
+                localStorage.setItem(KAWASAN_KEY, v)
+              } catch {}
+            }}
+          >
+            <SelectTrigger aria-label="Tapis kawasan" className={cx("h-8 min-w-0 flex-1 sm:w-[200px] sm:flex-none", kawasanShown !== ALL && "ring-border-button-active")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Semua kawasan</SelectItem>
+              {kawasanOptions.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {k}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={statusShown}
+            onValueChange={(v) => {
+              if (!v) return
+              setStatus(v)
+              try {
+                localStorage.setItem(STATUS_KEY, v)
+              } catch {}
+            }}
+          >
+            <SelectTrigger aria-label="Tapis status kontrak" className={cx("h-8 min-w-0 flex-1 sm:w-[170px] sm:flex-none", statusShown !== ALL && "ring-border-button-active")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Semua status</SelectItem>
+              {KONTRAK_STATUS.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <span className="text-caption-1-regular text-text-tertiary sm:ms-auto">Ikut tarikh terima · {PERIOD_LABEL[period]}</span>
       </div>
 
@@ -247,9 +329,10 @@ function Rumusan() {
               showKawasan={kawasanShown === ALL}
               openKey={OPEN_KEY_SEBUTHARGA}
               info={info}
+              rows={sebutRows}
               title="Sebutharga mengikut No Kontrak"
-              caption="Bayaran kerja kategori SEBUTHARGA. Klik kontrak untuk butiran bayaran."
-              empty="Tiada bayaran kerja Sebutharga dalam tempoh dan tapisan ini."
+              caption="Semua kontrak kategori SEBUTHARGA dalam Kerja → Kontrak, termasuk yang belum mohon bayaran. Klik kontrak untuk butiran bayaran."
+              empty="Tiada kontrak Sebutharga dalam tapisan ini."
               className="col-span-2"
             />
             {kawasanShown === ALL && (
@@ -305,17 +388,18 @@ function SebuthargaRingkasan({
   }
   const jenis = [...byJenis.entries()].sort((a, b) => b[1].paid + b[1].unpaid - (a[1].paid + a[1].unpaid))
   const top = Math.max(0, ...jenis.map(([, g]) => g.paid + g.unpaid))
-  const stats = [
-    { label: "Kontrak", value: rows.length.toLocaleString("en-MY") },
+  const belum = rows.filter((r) => r.count === 0).length
+  const stats: { label: string; value: string; sub?: string }[] = [
+    { label: "Kontrak", value: rows.length.toLocaleString("en-MY"), sub: belum ? `${belum} belum mohon bayaran` : undefined },
     { label: "Jumlah bayaran", value: formatRM(paid + unpaid, true) },
     { label: "Sudah dibayar", value: formatRM(paid, true) },
     { label: "Belum dibayar", value: formatRM(unpaid, true) },
   ]
 
   return (
-    <ChartCard title="Kerja Sebutharga" caption="Kontrak kategori SEBUTHARGA yang ada bayaran dalam tempoh ini" className={className}>
+    <ChartCard title="Kerja Sebutharga" caption="Semua kontrak kategori SEBUTHARGA, termasuk yang belum mohon bayaran; bayaran ikut tempoh" className={className}>
       {rows.length === 0 ? (
-        <p className="py-4 text-center text-caption-1-regular text-text-tertiary">Tiada bayaran kerja Sebutharga dalam tempoh dan tapisan ini.</p>
+        <p className="py-4 text-center text-caption-1-regular text-text-tertiary">Tiada kontrak Sebutharga dalam tapisan ini.</p>
       ) : (
         <>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
@@ -323,6 +407,7 @@ function SebuthargaRingkasan({
               <div key={s.label} className="flex min-w-0 flex-col">
                 <dt className="truncate text-caption-1-regular text-text-secondary">{s.label}</dt>
                 <dd className="truncate text-headline-semibold text-text-primary tabular-nums">{s.value}</dd>
+                {s.sub && <dd className="truncate text-caption-2-regular text-text-tertiary">{s.sub}</dd>}
               </div>
             ))}
           </dl>

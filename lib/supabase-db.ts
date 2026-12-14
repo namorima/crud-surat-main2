@@ -807,7 +807,15 @@ export async function getContractCategoryData() {
     const contractorData: Record<string, string> = {}
     // Kerja and nilai per kawasan and no kontrak (rows of one kontrak share them;
     // first filled value wins). kontrakInfo (by number only) is the first kawasan's
-    type Info = { kerja: string; nilaiKontrak: number | null; wcp: number | null; jenisKerja: string }
+    type Info = {
+      kerja: string
+      nilaiKontrak: number | null
+      wcp: number | null
+      jenisKerja: string
+      kategori: string
+      status: string
+      namaKontraktor: string
+    }
     const kontrakInfoByKawasan: Record<string, Record<string, Info>> = {}
     const kontrakInfo: Record<string, Info> = {}
     const allContracts: string[] = []
@@ -853,8 +861,21 @@ export async function getContractCategoryData() {
       }
 
       if (noKontrak) {
-        const info = ((kontrakInfoByKawasan[kawasan] ??= {})[noKontrak] ??= { kerja: "", nilaiKontrak: null, wcp: null, jenisKerja: "" })
+        const info = ((kontrakInfoByKawasan[kawasan] ??= {})[noKontrak] ??= {
+          kerja: "",
+          nilaiKontrak: null,
+          wcp: null,
+          jenisKerja: "",
+          kategori: "",
+          status: "",
+          namaKontraktor: "",
+        })
         if (!info.kerja && row.kerja) info.kerja = row.kerja
+        if (!info.kategori && kategori) info.kategori = kategori
+        if (!info.namaKontraktor && namaKontraktor) info.namaKontraktor = namaKontraktor
+        // Rows of one kontrak share the status; AKTIF wins if any row has it
+        const status = row.status || "AKTIF"
+        if (!info.status || status === "AKTIF") info.status = status
         if (!info.jenisKerja && row.jenis_kerja) info.jenisKerja = row.jenis_kerja
         if (info.nilaiKontrak === null && row.nilai_kontrak !== null && row.nilai_kontrak !== undefined) {
           info.nilaiKontrak = Number(row.nilai_kontrak)
