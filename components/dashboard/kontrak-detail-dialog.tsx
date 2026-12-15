@@ -20,6 +20,8 @@ export type KontrakInfo = {
   kerja: string
   nilaiKontrak: number | null
   wcp?: number | null
+  /** WCP dikecualikan for this kontrak */
+  wcpDikecualikan?: boolean
   jenisKerja?: string
   /** Kerja → Kontrak fields of the kontrak (kawasan + no kontrak) */
   kategori?: string
@@ -60,7 +62,7 @@ export function KontrakDetailDialog({
   // summary. If the image fails, the text is still shared.
   const share = async () => {
     if (!row || !detail) return
-    const data = { row, detail, kerja: info?.kerja, nilaiKontrak, wcp: info?.wcp ?? null }
+    const data = { row, detail, kerja: info?.kerja, nilaiKontrak, wcp: info?.wcp ?? null, wcpDikecualikan: info?.wcpDikecualikan }
     setSharing(true)
     let link: string | undefined
     try {
@@ -99,7 +101,7 @@ export function KontrakDetailDialog({
           <div className={cx(dialogBodyClass, "gap-4")}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <Tile label="Nilai Kontrak" value={nilaiKontrak === null ? "-" : rm(nilaiKontrak)} />
-              <Tile label="Nilai WCP (kontrak)" value={info?.wcp == null ? "-" : rm(info.wcp)} />
+              <Tile label="Nilai WCP (kontrak)" value={info?.wcpDikecualikan ? "Dikecualikan" : info?.wcp == null ? "-" : rm(info.wcp)} />
               <Tile label="Kemajuan + Wang Tahanan" value={rm(detail.kemajuan)} sub="Tidak termasuk WCP" />
               <Tile
                 label="Peratus Bayaran"

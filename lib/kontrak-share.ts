@@ -9,6 +9,7 @@ export type KontrakShare = {
   kerja?: string
   nilaiKontrak: number | null
   wcp: number | null
+  wcpDikecualikan?: boolean
 }
 
 const rm = (n: number) => formatRM(n)
@@ -24,7 +25,7 @@ export function kontrakShareText(s: KontrakShare, imageLink?: string): string {
     ...(s.kerja ? [`> ${s.kerja}`] : []),
     "",
     `*Nilai Kontrak:* ${s.nilaiKontrak === null ? "-" : rm(s.nilaiKontrak)}`,
-    `*Nilai WCP (kontrak):* ${s.wcp === null ? "-" : rm(s.wcp)}`,
+    `*Nilai WCP (kontrak):* ${s.wcpDikecualikan ? "Dikecualikan" : s.wcp === null ? "-" : rm(s.wcp)}`,
     `*Kemajuan + Wang Tahanan:* ${rm(s.detail.kemajuan)}`,
     `*Peratus Bayaran:* ${peratus === null ? "-" : `${peratus.toFixed(1)}%${peratus > 100 ? " ⚠️" : ""}`}`,
     "",
@@ -109,7 +110,7 @@ function layout(ctx: CanvasRenderingContext2D, font: string, s: KontrakShare, dr
   const peratus = peratusOf(s)
   const tiles: [string, string, string?][] = [
     ["Nilai Kontrak", s.nilaiKontrak === null ? "-" : rm(s.nilaiKontrak)],
-    ["Nilai WCP (kontrak)", s.wcp === null ? "-" : rm(s.wcp)],
+    ["Nilai WCP (kontrak)", s.wcpDikecualikan ? "Dikecualikan" : s.wcp === null ? "-" : rm(s.wcp)],
     ["Kemajuan + Wang Tahanan", rm(s.detail.kemajuan)],
     ["Peratus Bayaran", peratus === null ? "-" : `${peratus.toFixed(1)}%`, peratus !== null && peratus > 100 ? C.danger : undefined],
   ]
