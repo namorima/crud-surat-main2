@@ -19,6 +19,8 @@ export interface Kontrak {
   nilaiKontrak: number | null
   /** Wang Cagaran Prestasi (WCP) in RM, or null when not set */
   wcp: number | null
+  /** WCP dikecualikan: no Wang Cagaran Prestasi for this kontrak (wcp is then null) */
+  wcpDikecualikan: boolean
   /** Arahan Perubahan (VO) value in RM, or null when none */
   vo: number | null
   /** Sambung Masa (EOT): each extension's number and date (YYYY-MM-DD), by kali */
