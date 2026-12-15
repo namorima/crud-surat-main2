@@ -29,6 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Chip } from "@/components/base/badges/chip"
+import { Checkbox } from "@/components/base/checkbox/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
@@ -62,6 +63,7 @@ const EMPTY: KontrakForm = {
   kerja: "",
   nilaiKontrak: "",
   wcp: "",
+  wcpDikecualikan: false,
   vo: "",
   eot: EMPTY_EOT,
   status: "AKTIF",
@@ -98,7 +100,7 @@ function FormSection({ title, children }: { title: string; children: React.React
 }
 
 /** An RM amount typed as text; tidied to "1,234.50" when the field is left. */
-function RmInput({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+function RmInput({ id, value, onChange, disabled }: { id: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
   return (
     <div className="relative">
       <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-body-medium text-text-tertiary">RM</span>
@@ -113,6 +115,7 @@ function RmInput({ id, value, onChange }: { id: string; value: string; onChange:
           if (n !== null && !Number.isNaN(n)) onChange(formatNilai(n))
         }}
         placeholder="0.00"
+        disabled={disabled}
         className="pl-9 tabular-nums"
       />
     </div>
@@ -353,6 +356,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       kerja: item.kerja,
       nilaiKontrak: item.nilaiKontrak === null ? "" : formatNilai(item.nilaiKontrak),
       wcp: item.wcp === null ? "" : formatNilai(item.wcp),
+      wcpDikecualikan: item.wcpDikecualikan,
       vo: item.vo === null ? "" : formatNilai(item.vo),
       eot: item.eot.length ? item.eot.map((e) => ({ kali: String(e.kali), tarikh: e.tarikh })) : EMPTY_EOT,
       status: item.status,
@@ -398,7 +402,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       toast.error("Nilai Arahan Perubahan (VO) tidak sah (contoh: 15000.00)")
       return
     }
-    if (Number.isNaN(parseNilai(form.wcp))) {
+    if (!form.wcpDikecualikan && Number.isNaN(parseNilai(form.wcp))) {
       toast.error("Nilai WCP tidak sah (contoh: 6250.00)")
       return
     }
@@ -648,7 +652,9 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                         <td>{item.namaKontraktor || <span className="text-text-tertiary">-</span>}</td>
                         <td className="whitespace-nowrap text-end text-body-semibold tabular-nums">
                           {item.nilaiKontrak === null ? <span className="font-normal text-text-tertiary">-</span> : `RM ${formatNilai(item.nilaiKontrak)}`}
-                          {item.wcp !== null && (
+                          {item.wcpDikecualikan ? (
+                            <span className="block text-caption-1-regular font-normal text-text-tertiary">WCP dikecualikan</span>
+                          ) : item.wcp !== null && (
                             <span className="block text-caption-1-regular font-normal text-text-tertiary">WCP RM {formatNilai(item.wcp)}</span>
                           )}
                           {item.vo !== null && (
@@ -707,7 +713,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                     </div>
                     {item.kerja && <span className="line-clamp-2 text-body-regular text-text-secondary">{item.kerja}</span>}
                     <span className="truncate text-caption-1-regular text-text-tertiary">
-                      {[item.kawasan, item.noPo && `PO ${item.noPo}`, item.jenisKerja, item.wcp !== null && `WCP RM ${formatNilai(item.wcp)}`, item.vo !== null && `VO RM ${formatNilai(item.vo)}`]
+                      {[item.kawasan, item.noPo && `PO ${item.noPo}`, item.jenisKerja, item.wcpDikecualikan ? "WCP dikecualikan" : item.wcp !== null && `WCP RM ${formatNilai(item.wcp)}`, item.vo !== null && `VO RM ${formatNilai(item.vo)}`]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
@@ -894,7 +900,21 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                     <RmInput id="kontrak-nilai" value={form.nilaiKontrak} onChange={(value) => setForm((prev) => ({ ...prev, nilaiKontrak: value }))} />
                   </FormField>
                   <FormField label="Wang Cagaran Prestasi (WCP)" htmlFor="kontrak-wcp" className="col-span-2 sm:col-span-1">
-                    <RmInput id="kontrak-wcp" value={form.wcp} onChange={(value) => setForm((prev) => ({ ...prev, wcp: value }))} />
+                    <RmInput
+                      id="kontrak-wcp"
+                      value={form.wcpDikecualikan ? "" : form.wcp}
+                      disabled={form.wcpDikecualikan}
+                      onChange={(value) => setForm((prev) => ({ ...prev, wcp: value }))}
+                    />
+                    <Checkbox
+                      id="kontrak-wcp-dikecualikan"
+                      className="mt-1.5"
+                      isSelected={form.wcpDikecualikan}
+                      // Ticked: the WCP amount is cleared and locked
+                      onChange={(checked) => setForm((prev) => ({ ...prev, wcpDikecualikan: checked, wcp: checked ? "" : prev.wcp }))}
+                    >
+                      <span className="whitespace-nowrap">DIKECUALIKAN</span>
+                    </Checkbox>
                   </FormField>
                   <FormField label="Tarikh Mula" htmlFor="kontrak-mula">
                     <Input id="kontrak-mula" type="date" value={form.tarikhMula} onChange={setField("tarikhMula")} />

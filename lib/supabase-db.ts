@@ -811,6 +811,7 @@ export async function getContractCategoryData() {
       kerja: string
       nilaiKontrak: number | null
       wcp: number | null
+      wcpDikecualikan: boolean
       jenisKerja: string
       kategori: string
       status: string
@@ -866,6 +867,7 @@ export async function getContractCategoryData() {
           kerja: "",
           nilaiKontrak: null,
           wcp: null,
+          wcpDikecualikan: false,
           jenisKerja: "",
           kategori: "",
           status: "",
@@ -884,6 +886,7 @@ export async function getContractCategoryData() {
           info.nilaiKontrak = Number(row.nilai_kontrak)
         }
         if (info.wcp === null && row.wcp !== null && row.wcp !== undefined) info.wcp = Number(row.wcp)
+        if (row.wcp_dikecualikan === true) info.wcpDikecualikan = true
         kontrakInfo[noKontrak] ??= info
       }
 
@@ -955,6 +958,7 @@ function mapKontrakRow(row: any): Kontrak {
     kerja: row.kerja || "",
     nilaiKontrak: row.nilai_kontrak === null || row.nilai_kontrak === undefined ? null : Number(row.nilai_kontrak),
     wcp: row.wcp === null || row.wcp === undefined ? null : Number(row.wcp),
+    wcpDikecualikan: row.wcp_dikecualikan === true,
     vo: row.vo === null || row.vo === undefined ? null : Number(row.vo),
     eot: Array.isArray(row.eot) ? row.eot : [],
     status: row.status || "AKTIF",
@@ -973,7 +977,8 @@ function kontrakToRow(input: KontrakInput) {
     jenis_kerja: input.jenisKerja || null,
     kerja: input.kerja || null,
     nilai_kontrak: input.nilaiKontrak,
-    wcp: input.wcp,
+    wcp: input.wcpDikecualikan ? null : input.wcp,
+    wcp_dikecualikan: Boolean(input.wcpDikecualikan),
     vo: input.vo,
     eot: input.eot ?? [],
     status: input.status || "AKTIF",
