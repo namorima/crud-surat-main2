@@ -19,6 +19,7 @@ import { hasPermission } from "@/lib/rbac"
 import { tetapanTabs } from "@/lib/tetapan-tabs"
 import { SAMPLE_BAYARAN } from "@/lib/skeleton-samples"
 import { PERIOD_LABEL, formatRM, kontrakBayaran, type KontrakRow, type Period, type Row } from "@/lib/dashboard-stats"
+import { KONTRAK_KATEGORI } from "@/lib/kontrak-input"
 import { cx } from "@/utils/cx"
 
 type KerjaTab = "rumusan" | "kontrak" | "kontraktor"
@@ -26,6 +27,11 @@ type KerjaTab = "rumusan" | "kontrak" | "kontraktor"
 const ALL = "__all"
 const KAWASAN_KEY = "kerja:rumusan:kawasan"
 const STATUS_KEY = "kerja:rumusan:status"
+const KATEGORI_KEY = "kerja:rumusan:kategori"
+// Kategori filter value for kontrak / bayaran without one
+const TANPA_KATEGORI = "__tanpa"
+// Order of the Kategori filter: Kerja → Kontrak's list first, then any older kategori
+const KATEGORI_ORDER: readonly string[] = KONTRAK_KATEGORI
 const KONTRAK_STATUS = ["AKTIF", "SELESAI", "TIDAK AKTIF"] as const
 // The kontrak whose detail was open when a Rekod Bayaran was opened from Rumusan
 const OPEN_KEY = "kerja:kontrak:buka"
@@ -132,6 +138,7 @@ function Rumusan() {
   const [period, setPeriod] = useState<Period>("12m")
   const [kawasan, setKawasan] = useState(ALL)
   const [status, setStatus] = useState(ALL)
+  const [kategori, setKategori] = useState(ALL)
   // Nilai Kontrak, Kerja and Jenis Kerja per kawasan and no kontrak, shared by both kontrak charts
   const [info, setInfo] = useState<Record<string, Record<string, KontrakInfo>>>({})
 
@@ -146,6 +153,7 @@ function Rumusan() {
     try {
       setKawasan(localStorage.getItem(KAWASAN_KEY) || ALL)
       setStatus(localStorage.getItem(STATUS_KEY) || ALL)
+      setKategori(localStorage.getItem(KATEGORI_KEY) || ALL)
     } catch {}
     let cancelled = false
     fetch("/api/bayaran")
@@ -184,22 +192,41 @@ function Rumusan() {
     const k = kontrakIndex.get(key)
     return Boolean(k) && (k!.info.status || "AKTIF") === statusShown
   }
+  // A kontrak's kategori comes from Kerja → Kontrak, else from its bayaran
+  const kategoriOf = (key: string, fallback?: string) => {
+    const k = (kontrakIndex.get(key)?.info.kategori || fallback || "").trim().toUpperCase()
+    return !k || k === "TIADA KATEGORI" ? TANPA_KATEGORI : k
+  }
   const allRows = useMemo(() => kontrakBayaran(source, period), [source, period])
+  const kategoriOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const r of allRows) set.add(kategoriOf(r.key, r.kategori))
+    for (const [key, k] of kontrakIndex) set.add(kategoriOf(key, k.info.kategori))
+    const rank = (k: string) => (k === TANPA_KATEGORI ? 999 : KATEGORI_ORDER.includes(k) ? KATEGORI_ORDER.indexOf(k) : 100)
+    return [...set].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allRows, kontrakIndex])
+  // A saved kategori no longer in the data falls back to all
+  const kategoriShown = kategori !== ALL && kategoriOptions.includes(kategori) ? kategori : ALL
+  const kategoriOk = (key: string, fallback?: string) => kategoriShown === ALL || kategoriOf(key, fallback) === kategoriShown
   const kawasanOptions = useMemo(
     () => [...new Set([...allRows.map((r) => r.kawasan), ...[...kontrakIndex.values()].map((k) => k.kawasan)])].sort(),
     [allRows, kontrakIndex],
   )
   // A saved kawasan with no kontrak falls back to all
   const kawasanShown = kawasan !== ALL && kawasanOptions.includes(kawasan) ? kawasan : ALL
-  const rows = allRows.filter((r) => (kawasanShown === ALL || r.kawasan === kawasanShown) && statusOk(r.key))
+  const rows = allRows.filter(
+    (r) => (kawasanShown === ALL || r.kawasan === kawasanShown) && statusOk(r.key) && kategoriOk(r.key, r.kategori),
+  )
   const bayaranShown = useMemo(
     () =>
       source.filter((b) => {
         if (kawasanShown !== ALL && (b.daripada || "").trim().toUpperCase() !== kawasanShown) return false
-        return statusOk(bayaranKey(b))
+        const key = bayaranKey(b)
+        return statusOk(key) && kategoriOk(key, b.kategori)
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [source, kawasanShown, statusShown, kontrakIndex],
+    [source, kawasanShown, statusShown, kategoriShown, kontrakIndex],
   )
 
   const paid = rows.reduce((t, r) => t + r.paid, 0)
@@ -221,7 +248,7 @@ function Rumusan() {
     for (const [key, k] of kontrakIndex) {
       if (map.has(key) || !isSebuthargaRow(k.info.kategori)) continue
       if (kawasanShown !== ALL && k.kawasan !== kawasanShown) continue
-      if (!statusOk(key)) continue
+      if (!statusOk(key) || !kategoriOk(key, k.info.kategori)) continue
       map.set(key, {
         key,
         kawasan: k.kawasan,
@@ -235,7 +262,7 @@ function Rumusan() {
     }
     return [...map.values()].sort((a, b) => b.paid + b.unpaid - (a.paid + a.unpaid) || a.noKontrak.localeCompare(b.noKontrak))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, kontrakIndex, kawasanShown, statusShown])
+  }, [rows, kontrakIndex, kawasanShown, statusShown, kategoriShown])
   const sebutBayaran = useMemo(() => {
     const keys = new Set(sebutRows.map((r) => r.key))
     return bayaranShown.filter((b) => keys.has(bayaranKey(b)))
@@ -255,7 +282,8 @@ function Rumusan() {
           <SegmentedControlItem id="year">Tahun ini</SegmentedControlItem>
           <SegmentedControlItem id="all">Semua</SegmentedControlItem>
         </SegmentedControl>
-        <div className="flex w-full gap-2 sm:w-auto">
+        {/* Phones: Kawasan on its own row, Status and Kategori side by side under it */}
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
           <Select
             value={kawasanShown}
             onValueChange={(v) => {
@@ -266,7 +294,7 @@ function Rumusan() {
               } catch {}
             }}
           >
-            <SelectTrigger aria-label="Tapis kawasan" className={cx("h-8 min-w-0 flex-1 sm:w-[200px] sm:flex-none", kawasanShown !== ALL && "ring-border-button-active")}>
+            <SelectTrigger aria-label="Tapis kawasan" className={cx("col-span-2 h-8 min-w-0 sm:w-[200px] sm:flex-none", kawasanShown !== ALL && "ring-border-button-active")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -288,7 +316,7 @@ function Rumusan() {
               } catch {}
             }}
           >
-            <SelectTrigger aria-label="Tapis status kontrak" className={cx("h-8 min-w-0 flex-1 sm:w-[170px] sm:flex-none", statusShown !== ALL && "ring-border-button-active")}>
+            <SelectTrigger aria-label="Tapis status kontrak" className={cx("h-8 min-w-0 sm:w-[160px] sm:flex-none", statusShown !== ALL && "ring-border-button-active")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -296,6 +324,28 @@ function Rumusan() {
               {KONTRAK_STATUS.map((s) => (
                 <SelectItem key={s} value={s}>
                   {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={kategoriShown}
+            onValueChange={(v) => {
+              if (!v) return
+              setKategori(v)
+              try {
+                localStorage.setItem(KATEGORI_KEY, v)
+              } catch {}
+            }}
+          >
+            <SelectTrigger aria-label="Tapis kategori" className={cx("h-8 min-w-0 sm:w-[180px] sm:flex-none", kategoriShown !== ALL && "ring-border-button-active")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>Semua kategori</SelectItem>
+              {kategoriOptions.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {k === TANPA_KATEGORI ? "Tanpa kategori" : k}
                 </SelectItem>
               ))}
             </SelectContent>
