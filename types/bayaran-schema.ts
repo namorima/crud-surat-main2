@@ -27,6 +27,8 @@ export const BayaranSchema = z.object({
   bayaranKe: z.string().optional(),
   // Optional; only sent when "Wang Tahanan" is ticked in the form
   wangTahanan: z.string().optional(),
+  // No MIGO (GR); only kept for KEMAJUAN
+  noMigo: z.string().max(50).optional(),
   // "Akhir" tick under Bayaran Ke; only kept for KEMAJUAN
   bayaranAkhir: z.boolean().optional(),
   kategori: z.string().optional(),
