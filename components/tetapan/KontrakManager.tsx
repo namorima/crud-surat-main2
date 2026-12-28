@@ -3,7 +3,7 @@
 import type React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { RiAddLine, RiArrowDownSLine, RiArrowUpDownLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiLoader4Line, RiRefreshLine, RiSearchLine, RiTableLine } from "@remixicon/react"
+import { RiAddLine, RiArrowDownSLine, RiArrowUpDownLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiLoader4Line, RiRefreshLine, RiSearchLine, RiTableLine } from "@remixicon/react"
 import { IconTip } from "@/components/shared/icon-tip"
 import { BulkTableDialog, toIsoDate } from "@/components/tetapan/BulkTableDialog"
 import type { Kontrak, KontrakInput, KontrakStatus } from "@/types/kontrak"
@@ -857,15 +857,32 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                     </div>
                   </FormField>
                   <FormField
-                    label="Status"
-                    htmlFor="kontrak-status"
-                    hint={
-                      form.status === "AKTIF"
-                        ? undefined
-                        : aktifLocked
-                          ? "AKTIF selepas No PO diisi. Tidak dipaparkan di Tambah Rekod Bayaran."
-                          : "Tidak dipaparkan di Tambah Rekod Bayaran; rekod sedia ada tidak berubah."
+                    label={
+                      <span className="inline-flex items-center gap-1">
+                        Status
+                        {/* The note sits in a "!" tip instead of under the field */}
+                        {form.status !== "AKTIF" && (
+                          <IconTip
+                            label={
+                              aktifLocked
+                                ? "AKTIF selepas No PO diisi. Tidak dipaparkan di Tambah Rekod Bayaran."
+                                : "Tidak dipaparkan di Tambah Rekod Bayaran; rekod sedia ada tidak berubah."
+                            }
+                          >
+                            <button
+                              type="button"
+                              aria-label="Maklumat status"
+                              // inside the label: do not open the Status list
+                              onClick={(e) => e.preventDefault()}
+                              className="inline-flex rounded-full text-foreground-icon-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                            >
+                              <RiErrorWarningLine className="size-4" aria-hidden />
+                            </button>
+                          </IconTip>
+                        )}
+                      </span>
                     }
+                    htmlFor="kontrak-status"
                   >
                     <Select value={form.status} onValueChange={(value) => value && setForm((prev) => ({ ...prev, status: value as KontrakStatus }))}>
                       <SelectTrigger id="kontrak-status">
