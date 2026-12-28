@@ -78,6 +78,7 @@ function SskButton({ bayaran, kontrakInfo }: { bayaran: Bayaran; kontrakInfo?: K
         tarikhTerimaPo: kontrakInfo?.tarikhTerimaPo || "",
         noVendor,
         noMigo: (bayaran.noMigo || "").trim(),
+        nilaiBayaran: nilaiOf(bayaran.nilaiBayaran),
       })
     } catch (error) {
       console.error("Error generating SSK:", error)
@@ -178,6 +179,13 @@ function Timeline({ steps, cancelled, formatDate }: { steps: Step[]; cancelled: 
       })}
     </ol>
   )
+}
+
+/** "29,952.00" / "RM 29952" → 29952; null when empty or not a number */
+const nilaiOf = (value: unknown) => {
+  const text = String(value ?? "").replace(/[^\d.-]/g, "")
+  const n = text ? Number(text) : NaN
+  return Number.isFinite(n) ? n : null
 }
 
 const isKemajuan = (b: Bayaran) => (b.jenisBayaran || "").trim().toUpperCase() === "KEMAJUAN"

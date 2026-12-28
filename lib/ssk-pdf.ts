@@ -9,6 +9,8 @@ export type SskData = Pick<Kontrak, "kerja" | "kawasan" | "namaKontraktor" | "no
   noVendor?: string
   /** No MIGO (GR) of a Rekod Bayaran, filled into section 7 (from Rekod Bayaran only) */
   noMigo?: string
+  /** Rekod Bayaran only: the row under KONTRAKTOR becomes NILAI BAYARAN with this amount */
+  nilaiBayaran?: number | null
 }
 
 /** YYYY-MM-DD → DD/MM/YYYY ("" stays ""). */
@@ -116,11 +118,13 @@ export async function downloadSskPdf(data: SskData) {
   doc.setFont("helvetica", "bold")
   doc.text((data.namaKontraktor || "").trim().toUpperCase(), 86.5, y)
 
-  // Nilai Kontrak under the contractor (a dotted line when the kontrak has none)
+  // Nilai Kontrak under the contractor (a dotted line when the kontrak has none);
+  // from a Rekod Bayaran it is NILAI BAYARAN, the record's own amount
+  const dariBayaran = data.nilaiBayaran !== undefined
   y += 4.5
   doc.setFont("helvetica", "normal")
-  doc.text("NILAI KONTRAK :", 84.5, y, { align: "right" })
-  const nilai = sskNilai(data.nilaiKontrak)
+  doc.text(dariBayaran ? "NILAI BAYARAN :" : "NILAI KONTRAK :", 84.5, y, { align: "right" })
+  const nilai = sskNilai(dariBayaran ? data.nilaiBayaran : data.nilaiKontrak)
   if (nilai) doc.setFont("helvetica", "bold").text(nilai, 86.5, y)
   else doc.text("........................................", 86.5, y)
 
