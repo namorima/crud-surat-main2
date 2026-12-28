@@ -34,6 +34,33 @@ export function kontrakNoKey(noKontrak: string): string {
   return (noKontrak || "").replace(/\s+/g, "").toUpperCase()
 }
 
+type NomborPrPo = { noPr: string; noPo: string }
+export type NomborBertindih = { field: "noPr" | "noPo"; message: string }
+
+/**
+ * No PR and No PO are each used by one kontrak only, across every kawasan, and
+ * never overlap: a PR number may not be any kontrak's PO (its own included) and
+ * the other way round. Compared without spaces or case (kontrakNoKey()).
+ * `others` is every other kontrak (not the one being saved).
+ */
+export function nomborBertindih(input: NomborPrPo, others: (NomborPrPo & { kawasan: string; noKontrak?: string | null })[]): NomborBertindih | null {
+  const pr = kontrakNoKey(input.noPr)
+  const po = kontrakNoKey(input.noPo)
+  const label = (row: { kawasan: string; noKontrak?: string | null }) => `${row.kawasan}${row.noKontrak ? ` / ${row.noKontrak}` : ""}`
+  if (pr && pr === po) return { field: "noPo", message: "No PO tidak boleh sama dengan No PR" }
+  for (const [field, key, value, nama] of [
+    ["noPr", pr, input.noPr, "PR"],
+    ["noPo", po, input.noPo, "PO"],
+  ] as const) {
+    if (!key) continue
+    for (const row of others) {
+      if (kontrakNoKey(row.noPr) === key) return { field, message: `No ${nama} ${value.trim()} sudah digunakan sebagai No PR kontrak ${label(row)}` }
+      if (kontrakNoKey(row.noPo) === key) return { field, message: `No ${nama} ${value.trim()} sudah digunakan sebagai No PO kontrak ${label(row)}` }
+    }
+  }
+  return null
+}
+
 /** Year shown as Tahun Kontrak: the year of tarikh mula (YYYY-MM-DD). */
 export function tahunFromTarikh(tarikhMula: string): number | null {
   return ISO_DATE.test(tarikhMula) ? Number(tarikhMula.slice(0, 4)) : null

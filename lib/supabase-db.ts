@@ -13,7 +13,7 @@ import { BAYARAN_AUDIT_FIELDS, diffRows, type Actor } from "./audit"
 import { hashPassword, isHashedPassword } from "./password"
 import { getKomenSummary } from "./surat-komen"
 import { selectAll } from "./select-all"
-import { AKTIF_TANPA_PO, aktifTanpaPo, isPiecerate, kontrakNoKey } from "./kontrak-input"
+import { AKTIF_TANPA_PO, aktifTanpaPo, isPiecerate, kontrakNoKey, nomborBertindih } from "./kontrak-input"
 
 // ===== SURAT FUNCTIONS =====
 
@@ -1061,14 +1061,23 @@ async function lookupNamaKontraktor(noKontrak: string, daripada: string): Promis
  * ("JLNDK21/26" = "JLNDK 21/26"); other kawasan may reuse the number.
  */
 async function assertKontrakUnique(input: KontrakInput, exceptId?: string) {
-  let query = supabaseAdmin.from("kontrak").select("id, no_kontrak, no_pr, kategori, nama_kontraktor").ilike("kawasan", input.kawasan)
+  // No PR / No PO: unique across every kawasan and never the same as another's PR or PO
+  if (input.noPr.trim() || input.noPo.trim()) {
+    let all = supabaseAdmin.from("kontrak").select("id, kawasan, no_kontrak, no_pr, no_po").or("no_pr.not.is.null,no_po.not.is.null")
+    if (exceptId) all = all.neq("id", exceptId)
+    const { data: rows, error: rowsError } = await all
+    if (rowsError) throw rowsError
+    const clash = nomborBertindih(
+      input,
+      (rows || []).map((row) => ({ kawasan: row.kawasan || "", noKontrak: row.no_kontrak, noPr: row.no_pr || "", noPo: row.no_po || "" })),
+    )
+    if (clash) throw Object.assign(new Error(clash.message), { status: 400 })
+  }
+
+  let query = supabaseAdmin.from("kontrak").select("id, no_kontrak, kategori, nama_kontraktor").ilike("kawasan", input.kawasan)
   if (exceptId) query = query.neq("id", exceptId)
   const { data, error } = await query
   if (error) throw error
-  // A PR number is used once per kawasan
-  const prKey = kontrakNoKey(input.noPr)
-  const samePr = prKey ? data?.find((row) => kontrakNoKey(row.no_pr || "") === prKey) : undefined
-  if (samePr) throw new Error(`No PR ${input.noPr} sudah wujud bagi kawasan ${input.kawasan} (${samePr.no_pr})`)
   // PIECERATE (no number): one per kawasan and contractor
   if (isPiecerate(input.kategori)) {
     const nama = input.namaKontraktor.toUpperCase()
@@ -1197,6 +1206,7 @@ function mapKontraktorRow(row: any): Kontraktor {
     namaAkaun: row.nama_akaun || "",
     nomborAkaun: row.nombor_akaun || "",
     jenisBank: row.jenis_bank || "",
+    kategoriKontrak: row.kategori_kontrak || "",
   }
 }
 
@@ -1207,6 +1217,7 @@ function kontraktorToRow(input: KontraktorInput) {
     nama_akaun: input.namaAkaun || null,
     nombor_akaun: input.nomborAkaun || null,
     jenis_bank: input.jenisBank || null,
+    kategori_kontrak: input.kategoriKontrak || null,
   }
 }
 
