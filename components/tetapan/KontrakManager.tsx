@@ -3,7 +3,7 @@
 import type React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { RiAddLine, RiArrowDownSLine, RiArrowUpDownLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiLoader4Line, RiRefreshLine, RiSearchLine, RiTableLine } from "@remixicon/react"
+import { RiAddLine, RiArrowDownSLine, RiArrowUpDownLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiFileDownloadLine, RiLoader4Line, RiRefreshLine, RiSearchLine, RiTableLine } from "@remixicon/react"
 import { IconTip } from "@/components/shared/icon-tip"
 import { BulkTableDialog, toIsoDate } from "@/components/tetapan/BulkTableDialog"
 import type { Kontrak, KontrakInput, KontrakStatus } from "@/types/kontrak"
@@ -392,6 +392,24 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
     setFormOpen(true)
   }
 
+  // Borang SSK (A4 PDF); Vendor No comes from Kerja → Kontraktor when the name is listed there
+  const downloadSsk = async (item: Kontrak) => {
+    const toastId = toast.loading("Menyediakan Borang SSK…")
+    try {
+      let noVendor = ""
+      if (item.namaKontraktor) {
+        const response = await fetch(`/api/kontraktor/maklumat?nama=${encodeURIComponent(item.namaKontraktor)}`).catch(() => null)
+        if (response?.ok) noVendor = ((await response.json()) as { noVendor?: string }).noVendor || ""
+      }
+      const { downloadSskPdf } = await import("@/lib/ssk-pdf")
+      await downloadSskPdf({ ...item, noVendor })
+      toast.success("Borang SSK dimuat turun", { id: toastId })
+    } catch (error) {
+      console.error("Error generating SSK:", error)
+      toast.error("Gagal menyediakan Borang SSK", { id: toastId })
+    }
+  }
+
   const setField = (field: keyof KontrakForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }))
 
@@ -727,6 +745,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                             <RowActions
                               actions={[
                                 { label: "Edit", icon: RiEditLine, onSelect: () => openEdit(item) },
+                                { label: "Download SSK", icon: RiFileDownloadLine, onSelect: () => downloadSsk(item) },
                                 { label: "Padam", icon: RiDeleteBinLine, onSelect: () => setDeleting(item), danger: true },
                               ]}
                             />
@@ -784,6 +803,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                       className="-me-1.5 size-7"
                       actions={[
                         { label: "Edit", icon: RiEditLine, onSelect: () => openEdit(item) },
+                                { label: "Download SSK", icon: RiFileDownloadLine, onSelect: () => downloadSsk(item) },
                         { label: "Padam", icon: RiDeleteBinLine, onSelect: () => setDeleting(item), danger: true },
                       ]}
                     />
