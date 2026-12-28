@@ -17,7 +17,7 @@ import {
   RiTableLine,
 } from "@remixicon/react"
 import type { Fail, FailKulit } from "@/types/fail"
-import { kulitTerkini, nextKulit } from "@/lib/fail-kulit"
+import { kulitTerkini, nextKulit, statusKulit } from "@/lib/fail-kulit"
 import type { Locker } from "@/types/locker"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -106,16 +106,19 @@ function Field({
   )
 }
 
-/** The latest kulit (KLT) under the fail number: "KLT 2 · dibuka 03/12/2026" (+ "(3 kulit)"). */
+const ddmmyyyy = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "")
+
+/** The open (latest) kulit under the fail number: "KLT 2 · dibuka 03/12/2026 · KLT 1 ditutup" (older ones are closed). */
 function KulitLine({ kulit, className }: { kulit: FailKulit[]; className?: string }) {
   const terkini = kulitTerkini(kulit)
   if (!terkini) return null
-  const count = kulit.filter((row) => row.kulit || row.tarikhBuka).length
-  const tarikh = terkini.tarikhBuka ? terkini.tarikhBuka.split("-").reverse().join("/") : ""
+  const closed = kulit.filter((row) => row !== terkini && (row.kulit || row.tarikhBuka))
+  const tarikh = ddmmyyyy(terkini.tarikhBuka)
+  const closedText =
+    closed.length === 1 ? `KLT ${closed[0].kulit || "lama"} ditutup` : closed.length > 1 ? `${closed.length} kulit lama ditutup` : ""
   return (
     <span className={cx("text-caption-1-regular text-text-tertiary tabular-nums", className)}>
-      {[terkini.kulit && `KLT ${terkini.kulit}`, tarikh && `dibuka ${tarikh}`].filter(Boolean).join(" · ")}
-      {count > 1 && ` (${count} kulit)`}
+      {[terkini.kulit && `KLT ${terkini.kulit}`, tarikh && `dibuka ${tarikh}`, closedText].filter(Boolean).join(" · ")}
     </span>
   )
 }
@@ -297,6 +300,8 @@ export function FailManager({
   const setKulit = (update: (rows: FailKulit[]) => FailKulit[]) => setForm((prev) => ({ ...prev, kulit: update(prev.kulit) }))
   const setKulitField = (i: number, field: keyof FailKulit, value: string) =>
     setKulit((rows) => rows.map((row, j) => (j === i ? { ...row, [field]: value } : row)))
+
+  const kulitStatus = statusKulit(form.kulit)
 
   const setField = (field: keyof FailForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }))
@@ -711,8 +716,11 @@ export function FailManager({
               </Field>
               {/* Kulit (KLT) rows: each with its Tarikh Buka Fail; "Tambah kulit" adds the next one below */}
               <div className="grid gap-2">
-                {form.kulit.map((row, i) => (
-                  <div key={i} className="flex items-end gap-2">
+                {form.kulit.map((row, i) => {
+                  const status = kulitStatus[i]
+                  return (
+                  <div key={i} className="grid gap-1">
+                  <div className="flex items-end gap-2">
                     <div className="grid flex-1 grid-cols-2 gap-3">
                       <Field label="Kulit (KLT)" htmlFor={`fail-kulit-${i}`}>
                         <Input
@@ -744,7 +752,18 @@ export function FailManager({
                       </button>
                     )}
                   </div>
-                ))}
+                  {/* Opening a later kulit closes this one */}
+                  {status?.ditutup ? (
+                    <p className="text-caption-2-regular text-text-tertiary">
+                      KLT {row.kulit || i + 1} ditutup
+                      {status.tarikhTutup ? ` pada ${ddmmyyyy(status.tarikhTutup)}` : ""} (KLT {status.ditutupOleh || i + 2} dibuka)
+                    </p>
+                  ) : form.kulit.length > 1 ? (
+                    <p className="text-caption-2-medium text-green-600 dark:text-green-400">KLT {row.kulit || i + 1} sedang dibuka</p>
+                  ) : null}
+                  </div>
+                  )
+                })}
                 <button
                   type="button"
                   onClick={() => setKulit((rows) => [...rows, { kulit: nextKulit(rows), tarikhBuka: "" }])}

@@ -27,3 +27,17 @@ export function kulitTerkini(rows: FailKulit[] | undefined): FailKulit | null {
   const filled = (rows || []).filter((row) => row.kulit || row.tarikhBuka)
   return filled.length ? filled[filled.length - 1] : null
 }
+
+export type KulitStatus = { ditutup: boolean; tarikhTutup: string; ditutupOleh: string }
+
+/**
+ * Opening a new kulit closes the ones before it: a row is ditutup once a later
+ * row has a kulit or a Tarikh Buka. Its tarikh tutup is the Tarikh Buka of the
+ * next opened row ("" until that date is filled). The last opened row stays open.
+ */
+export function statusKulit(rows: FailKulit[]): KulitStatus[] {
+  return rows.map((_, i) => {
+    const next = rows.slice(i + 1).find((row) => row.kulit.trim() || row.tarikhBuka)
+    return next ? { ditutup: true, tarikhTutup: next.tarikhBuka, ditutupOleh: next.kulit.trim() } : { ditutup: false, tarikhTutup: "", ditutupOleh: "" }
+  })
+}
