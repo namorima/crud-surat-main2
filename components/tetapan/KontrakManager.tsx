@@ -36,7 +36,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { RowActions } from "@/components/dashboard/row-actions"
 import { bayaranKategoriChip } from "@/lib/ui-status"
 import { cx } from "@/utils/cx"
-import { JENIS_KERJA, JENIS_KERJA_SEBUTHARGA, KONTRAK_KATEGORI, KONTRAK_STATUS, isPiecerate, isSebutharga, jenisKerjaFor, kontrakNoKey, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
+import { AKTIF_TANPA_PO, JENIS_KERJA, JENIS_KERJA_SEBUTHARGA, KONTRAK_KATEGORI, KONTRAK_STATUS, aktifTanpaPo, isKeluarPo, isMohonPr, isPiecerate, isSebutharga, jenisKerjaFor, kontrakNoKey, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
 import { FormField, dialogBodyClass, dialogFooterClass, dialogFrameClass, dialogHeaderClass } from "@/components/dashboard/form-field"
 import { KontraktorFormDialog } from "@/components/tetapan/KontraktorManager"
 import { KawasanFormDialog } from "@/components/tetapan/KawasanManager"
@@ -55,6 +55,9 @@ const EMPTY: KontrakForm = {
   kawasan: "",
   noKontrak: "",
   noPo: "",
+  tarikhTerimaPo: "",
+  noPr: "",
+  tarikhMohonPr: "",
   kategori: "",
   namaKontraktor: "",
   tarikhMula: "",
@@ -66,15 +69,24 @@ const EMPTY: KontrakForm = {
   wcpDikecualikan: false,
   vo: "",
   eot: EMPTY_EOT,
-  status: "AKTIF",
+  // A new kontrak starts at MOHON PR: AKTIF needs a No PO
+  status: "MOHON PR",
 }
 
 /** Only AKTIF contracts are offered in Tambah Rekod Bayaran, so only the others get a chip. */
+const STATUS_CHIP: Record<Exclude<KontrakStatus, "AKTIF">, { label: string; color: "orange" | "purple" | "blue" | "gray" }> = {
+  "MOHON PR": { label: "Mohon PR", color: "orange" },
+  "KELUAR PO": { label: "Keluar PO", color: "purple" },
+  SELESAI: { label: "Selesai", color: "blue" },
+  "TIDAK AKTIF": { label: "Tidak aktif", color: "gray" },
+}
+
 function StatusChip({ status }: { status: KontrakStatus }) {
   if (status === "AKTIF") return null
+  const chip = STATUS_CHIP[status] ?? STATUS_CHIP["TIDAK AKTIF"]
   return (
-    <Chip variant="caption" color={status === "SELESAI" ? "blue" : "gray"}>
-      {status === "SELESAI" ? "Selesai" : "Tidak aktif"}
+    <Chip variant="caption" color={chip.color}>
+      {chip.label}
     </Chip>
   )
 }
@@ -201,13 +213,25 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
   const eotCount = form.eot.filter((row) => row.tarikh).length
   // PIECERATE has no No Kontrak: the kontrak is its kawasan + Nama Kontraktor
   const piecerate = isPiecerate(form.kategori)
+  // MOHON PR has no No Kontrak yet; it asks for the PR. KELUAR PO asks for the PO.
+  const mohonPr = isMohonPr(form.status)
+  const keluarPo = isKeluarPo(form.status)
+  // AKTIF needs a No PO, unless the kontrak was AKTIF already
+  const aktifLocked = aktifTanpaPo({ status: "AKTIF", noPo: form.noPo }, editing?.status)
   // The same No Kontrak (ignoring spaces and case) already in this kawasan, other than the row being edited
   const duplicateNo = useMemo(() => {
     const key = kontrakNoKey(form.noKontrak)
     const kawasan = form.kawasan.trim().toUpperCase()
-    if (piecerate || !key || !kawasan) return null
+    if (piecerate || mohonPr || !key || !kawasan) return null
     return items.find((item) => item.id !== editing?.id && item.kawasan.toUpperCase() === kawasan && kontrakNoKey(item.noKontrak) === key) ?? null
-  }, [piecerate, form.noKontrak, form.kawasan, items, editing])
+  }, [piecerate, mohonPr, form.noKontrak, form.kawasan, items, editing])
+  // The same No PR already in this kawasan
+  const duplicatePr = useMemo(() => {
+    const key = kontrakNoKey(form.noPr)
+    const kawasan = form.kawasan.trim().toUpperCase()
+    if (!mohonPr || !key || !kawasan) return null
+    return items.find((item) => item.id !== editing?.id && item.kawasan.toUpperCase() === kawasan && kontrakNoKey(item.noPr) === key) ?? null
+  }, [mohonPr, form.noPr, form.kawasan, items, editing])
   // A PIECERATE kontrak of the same kawasan and contractor, other than the row being edited
   const duplicatePiecerate = useMemo(() => {
     const kawasan = form.kawasan.trim().toUpperCase()
@@ -324,7 +348,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
         : byStatus.filter((item) => (item.kategori || TANPA_KATEGORI) === kategoriActive)
     if (!q) return byKategori
     return byKategori.filter((item) =>
-      [item.kawasan, item.noKontrak, item.noPo, item.kategori, item.namaKontraktor, item.kerja, item.jenisKerja, String(item.tahunKontrak ?? ""), String(item.nilaiKontrak ?? "")].some(
+      [item.kawasan, item.noKontrak, item.noPo, item.noPr, item.kategori, item.namaKontraktor, item.kerja, item.jenisKerja, String(item.tahunKontrak ?? ""), String(item.nilaiKontrak ?? "")].some(
         (value) => value.toLowerCase().includes(q),
       ),
     )
@@ -347,6 +371,9 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       kawasan: item.kawasan,
       noKontrak: item.noKontrak,
       noPo: item.noPo,
+      tarikhTerimaPo: item.tarikhTerimaPo,
+      noPr: item.noPr,
+      tarikhMohonPr: item.tarikhMohonPr,
       kategori: item.kategori,
       namaKontraktor: item.namaKontraktor,
       tarikhMula: item.tarikhMula,
@@ -378,7 +405,31 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       toast.error("Nama Kontraktor wajib diisi bagi kategori PIECERATE")
       return
     }
-    if (!piecerate && !form.noKontrak.trim()) {
+    if (mohonPr && !form.noPr.trim()) {
+      toast.error("No Purchase Requisition (PR) wajib diisi bagi status MOHON PR")
+      return
+    }
+    if (mohonPr && !form.tarikhMohonPr) {
+      toast.error("Tarikh Mohon PR wajib diisi bagi status MOHON PR")
+      return
+    }
+    if (duplicatePr) {
+      toast.error(`No PR ini sudah wujud bagi kawasan ${duplicatePr.kawasan} (${duplicatePr.noPr})`)
+      return
+    }
+    if (keluarPo && !form.noPo.trim()) {
+      toast.error("No Purchase Order (PO) wajib diisi bagi status KELUAR PO")
+      return
+    }
+    if (keluarPo && !form.tarikhTerimaPo) {
+      toast.error("Tarikh Terima PO wajib diisi bagi status KELUAR PO")
+      return
+    }
+    if (aktifTanpaPo(form, editing?.status)) {
+      toast.error(AKTIF_TANPA_PO)
+      return
+    }
+    if (!piecerate && !mohonPr && !form.noKontrak.trim()) {
       toast.error("No Kontrak wajib diisi")
       return
     }
@@ -511,7 +562,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
               open={bulkOpen}
               onOpenChange={setBulkOpen}
               title="Tambah Kontrak · Mod Jadual"
-              description="Salin lajur dari Excel (Ctrl+C), klik sel pertama dan tampal (Ctrl+V). Tarikh boleh DD/MM/YYYY; nilai boleh dengan RM dan koma. Status kosong = AKTIF."
+              description="Salin lajur dari Excel (Ctrl+C), klik sel pertama dan tampal (Ctrl+V). Tarikh boleh DD/MM/YYYY; nilai boleh dengan RM dan koma. Status kosong = AKTIF (perlu No PO). MOHON PR perlu No PR dan Tarikh Mohon PR; KELUAR PO perlu No PO dan Tarikh Terima PO."
               endpoint="/api/kontrak"
               onSaved={load}
               columns={[
@@ -525,7 +576,10 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                 { key: "tarikhAkhir", label: "Tarikh Akhir", width: 130, placeholder: "DD/MM/YYYY", toApi: toIsoDate },
                 { key: "nilaiKontrak", label: "Nilai Kontrak (RM)", width: 150 },
                 { key: "wcp", label: "WCP (RM)", width: 130 },
+                { key: "noPr", label: "No PR", width: 140 },
+                { key: "tarikhMohonPr", label: "Tarikh Mohon PR", width: 140, placeholder: "DD/MM/YYYY", toApi: toIsoDate },
                 { key: "noPo", label: "No PO", width: 140 },
+                { key: "tarikhTerimaPo", label: "Tarikh Terima PO", width: 140, placeholder: "DD/MM/YYYY", toApi: toIsoDate },
                 { key: "status", label: "Status", width: 130, options: KONTRAK_STATUS },
               ]}
             />
@@ -621,12 +675,13 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                             {item.noKontrak ? (
                               <span className="text-body-semibold">{item.noKontrak}</span>
                             ) : (
-                              <span className="text-body-regular text-text-tertiary">Tanpa No Kontrak</span>
+                              <span className="text-body-regular text-text-tertiary">{item.status === "MOHON PR" ? "Belum ada No Kontrak" : "Tanpa No Kontrak"}</span>
                             )}
                             <StatusChip status={item.status} />
                           </span>
                           <span className="block text-caption-1-regular text-text-tertiary">
                             {item.kawasan}
+                            {item.noPr && <> · PR {item.noPr}</>}
                             {item.noPo && <> · PO {item.noPo}</>}
                           </span>
                         </td>
@@ -693,7 +748,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                       {item.noKontrak ? (
                         <span className="min-w-0 text-body-semibold text-text-primary [overflow-wrap:anywhere]">{item.noKontrak}</span>
                       ) : (
-                        <span className="text-body-regular text-text-tertiary">Tanpa No Kontrak</span>
+                        <span className="text-body-regular text-text-tertiary">{item.status === "MOHON PR" ? "Belum ada No Kontrak" : "Tanpa No Kontrak"}</span>
                       )}
                       {item.kategori && (
                         <Chip variant="caption" color={bayaranKategoriChip(item.kategori)}>
@@ -713,7 +768,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                     </div>
                     {item.kerja && <span className="line-clamp-2 text-body-regular text-text-secondary">{item.kerja}</span>}
                     <span className="truncate text-caption-1-regular text-text-tertiary">
-                      {[item.kawasan, item.noPo && `PO ${item.noPo}`, item.jenisKerja, item.wcpDikecualikan ? "WCP dikecualikan" : item.wcp !== null && `WCP RM ${formatNilai(item.wcp)}`, item.vo !== null && `VO RM ${formatNilai(item.vo)}`]
+                      {[item.kawasan, item.noPr && `PR ${item.noPr}`, item.noPo && `PO ${item.noPo}`, item.jenisKerja, item.wcpDikecualikan ? "WCP dikecualikan" : item.wcp !== null && `WCP RM ${formatNilai(item.wcp)}`, item.vo !== null && `VO RM ${formatNilai(item.vo)}`]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
@@ -765,6 +820,8 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
           </DialogHeader>
           <form onSubmit={save} className="flex min-h-0 flex-1 flex-col">
             <div className={cx(dialogBodyClass, "gap-4 md:grid md:grid-cols-2 md:items-start")}>
+              {/* Left column: Maklumat Projek, then the PR or PO box under it */}
+              <div className="flex flex-col gap-4">
               <FormSection title="Maklumat Projek">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FormField label="Kawasan" htmlFor="kontrak-kawasan" required>
@@ -802,7 +859,13 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                   <FormField
                     label="Status"
                     htmlFor="kontrak-status"
-                    hint={form.status !== "AKTIF" ? "Tidak dipaparkan di Tambah Rekod Bayaran; rekod sedia ada tidak berubah." : undefined}
+                    hint={
+                      form.status === "AKTIF"
+                        ? undefined
+                        : aktifLocked
+                          ? "AKTIF selepas No PO diisi. Tidak dipaparkan di Tambah Rekod Bayaran."
+                          : "Tidak dipaparkan di Tambah Rekod Bayaran; rekod sedia ada tidak berubah."
+                    }
                   >
                     <Select value={form.status} onValueChange={(value) => value && setForm((prev) => ({ ...prev, status: value as KontrakStatus }))}>
                       <SelectTrigger id="kontrak-status">
@@ -810,8 +873,9 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                       </SelectTrigger>
                       <SelectContent>
                         {KONTRAK_STATUS.map((value) => (
-                          <SelectItem key={value} value={value}>
+                          <SelectItem key={value} value={value} disabled={value === "AKTIF" && aktifLocked}>
                             {value}
+                            {value === "AKTIF" && aktifLocked && <span className="text-text-tertiary"> · perlu No PO</span>}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -864,7 +928,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                       </SelectContent>
                     </Select>
                   </FormField>
-                  {piecerate ? (
+                  {mohonPr ? null : piecerate ? (
                     <FormField label="No Kontrak" htmlFor="kontrak-no">
                       <p id="kontrak-no" className="flex h-10 items-center text-body-regular text-text-tertiary">
                         Tidak perlu bagi PIECERATE
@@ -888,11 +952,48 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                     )}
                   </FormField>
                   )}
-                  <FormField label="No Purchase Order (PO)" htmlFor="kontrak-po">
-                    <Input id="kontrak-po" value={form.noPo} onChange={setField("noPo")} placeholder="Pilihan" autoComplete="off" />
-                  </FormField>
                 </div>
               </FormSection>
+
+              {/* PR while MOHON PR, PO while KELUAR PO; hidden (values kept) at the other statuses */}
+              {mohonPr && (
+                <FormSection title="Purchase Requisition (PR)">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <FormField label="No Purchase Requisition (PR)" htmlFor="kontrak-pr" required>
+                      <Input
+                        id="kontrak-pr"
+                        value={form.noPr}
+                        onChange={setField("noPr")}
+                        required
+                        autoComplete="off"
+                        aria-invalid={!!duplicatePr}
+                        className={cx(duplicatePr && "ring-2 ring-border-error-default")}
+                      />
+                      {duplicatePr && (
+                        <p role="alert" className="text-caption-2-regular text-text-destructive">
+                          Sudah wujud bagi {duplicatePr.kawasan}: {duplicatePr.noPr}
+                        </p>
+                      )}
+                    </FormField>
+                    <FormField label="Tarikh Mohon PR" htmlFor="kontrak-tarikh-pr" required>
+                      <Input id="kontrak-tarikh-pr" type="date" value={form.tarikhMohonPr} onChange={setField("tarikhMohonPr")} required />
+                    </FormField>
+                  </div>
+                </FormSection>
+              )}
+              {keluarPo && (
+                <FormSection title="Purchase Order (PO)">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <FormField label="No Purchase Order (PO)" htmlFor="kontrak-po" required>
+                      <Input id="kontrak-po" value={form.noPo} onChange={setField("noPo")} required autoComplete="off" />
+                    </FormField>
+                    <FormField label="Tarikh Terima PO" htmlFor="kontrak-tarikh-po" required>
+                      <Input id="kontrak-tarikh-po" type="date" value={form.tarikhTerimaPo} onChange={setField("tarikhTerimaPo")} required />
+                    </FormField>
+                  </div>
+                </FormSection>
+              )}
+            </div>
 
               <FormSection title="Nilai & Tempoh">
                 <div className="grid grid-cols-2 gap-3">
