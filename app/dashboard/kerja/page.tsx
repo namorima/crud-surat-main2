@@ -32,7 +32,7 @@ const KATEGORI_KEY = "kerja:rumusan:kategori"
 const TANPA_KATEGORI = "__tanpa"
 // Order of the Kategori filter: Kerja → Kontrak's list first, then any older kategori
 const KATEGORI_ORDER: readonly string[] = KONTRAK_KATEGORI
-const KONTRAK_STATUS = ["AKTIF", "SELESAI", "TIDAK AKTIF"] as const
+const KONTRAK_STATUS = ["MOHON PR", "KELUAR PO", "AKTIF", "SELESAI", "TIDAK AKTIF"] as const
 // The kontrak whose detail was open when a Rekod Bayaran was opened from Rumusan
 const OPEN_KEY = "kerja:kontrak:buka"
 const OPEN_KEY_SEBUTHARGA = "kerja:sebutharga:buka"

@@ -2,8 +2,14 @@ export interface Kontrak {
   id: string
   kawasan: string
   noKontrak: string
-  /** No Purchase Order (PO), optional; "" when not set */
+  /** No Purchase Order (PO); "" when not set. Required for KELUAR PO and to set AKTIF */
   noPo: string
+  /** Tarikh Terima PO (YYYY-MM-DD), or ""; required for KELUAR PO */
+  tarikhTerimaPo: string
+  /** No Purchase Requisition (PR); "" when not set. Required for MOHON PR */
+  noPr: string
+  /** Tarikh Mohon PR (YYYY-MM-DD), or ""; required for MOHON PR */
+  tarikhMohonPr: string
   kategori: string
   namaKontraktor: string
   /** YYYY-MM-DD, or "" when not set */
@@ -25,12 +31,12 @@ export interface Kontrak {
   vo: number | null
   /** Sambung Masa (EOT): each extension's number and date (YYYY-MM-DD), by kali */
   eot: KontrakEot[]
-  /** Only AKTIF contracts are offered in Tambah Rekod Bayaran */
+  /** Only AKTIF contracts are offered in Tambah Rekod Bayaran. MOHON PR → KELUAR PO → AKTIF */
   status: KontrakStatus
 }
 
 export type KontrakEot = { kali: number; tarikh: string }
 
-export type KontrakStatus = "AKTIF" | "SELESAI" | "TIDAK AKTIF"
+export type KontrakStatus = "MOHON PR" | "KELUAR PO" | "AKTIF" | "SELESAI" | "TIDAK AKTIF"
 
 export type KontrakInput = Omit<Kontrak, "id" | "tahunKontrak">

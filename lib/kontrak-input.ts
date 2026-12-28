@@ -8,7 +8,18 @@ export const isSebutharga = (kategori?: string | null) => (kategori || "").trim(
 /** Jenis kerja offered for a kategori. */
 export const jenisKerjaFor = (kategori?: string | null): readonly string[] =>
   isSebutharga(kategori) ? JENIS_KERJA_SEBUTHARGA : JENIS_KERJA
-export const KONTRAK_STATUS: readonly KontrakStatus[] = ["AKTIF", "SELESAI", "TIDAK AKTIF"]
+export const KONTRAK_STATUS: readonly KontrakStatus[] = ["MOHON PR", "KELUAR PO", "AKTIF", "SELESAI", "TIDAK AKTIF"]
+/** MOHON PR has no No Kontrak yet: it asks for No PR and Tarikh Mohon PR instead. */
+export const isMohonPr = (status?: string | null) => status === "MOHON PR"
+export const isKeluarPo = (status?: string | null) => status === "KELUAR PO"
+export const AKTIF_TANPA_PO = "Status AKTIF hanya boleh dipilih selepas No Purchase Order (PO) diisi (pilih KELUAR PO dahulu)"
+/**
+ * AKTIF needs a No PO. A kontrak that was already AKTIF before this rule
+ * (previousStatus AKTIF) may stay AKTIF without one.
+ */
+export function aktifTanpaPo(input: { status: string; noPo: string }, previousStatus?: string | null): boolean {
+  return input.status === "AKTIF" && !input.noPo.trim() && previousStatus !== "AKTIF"
+}
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -43,6 +54,9 @@ export function parseKontrakInput(body: any): KontrakInput | string {
     kawasan: text(body?.kawasan).toUpperCase(),
     noKontrak: text(body?.noKontrak).toUpperCase(),
     noPo: text(body?.noPo).toUpperCase(),
+    tarikhTerimaPo: text(body?.tarikhTerimaPo),
+    noPr: text(body?.noPr).toUpperCase(),
+    tarikhMohonPr: text(body?.tarikhMohonPr),
     kategori: text(body?.kategori).toUpperCase(),
     namaKontraktor: text(body?.namaKontraktor).toUpperCase(),
     tarikhMula: text(body?.tarikhMula),
@@ -58,11 +72,23 @@ export function parseKontrakInput(body: any): KontrakInput | string {
     status: (text(body?.status).toUpperCase() || "AKTIF") as KontrakStatus,
   }
   if (!input.kawasan) return "Kawasan wajib diisi"
-  if (isPiecerate(input.kategori)) {
+  if (!KONTRAK_STATUS.includes(input.status)) return `Status tidak sah: ${input.status}`
+  if (isMohonPr(input.status)) {
+    // No Kontrak comes later: MOHON PR asks for the PR instead
+    input.noKontrak = ""
+    if (!input.noPr) return "No Purchase Requisition (PR) wajib diisi bagi status MOHON PR"
+    if (!input.tarikhMohonPr) return "Tarikh Mohon PR wajib diisi bagi status MOHON PR"
+  }
+  if (isKeluarPo(input.status)) {
+    if (!input.noPo) return "No Purchase Order (PO) wajib diisi bagi status KELUAR PO"
+    if (!input.tarikhTerimaPo) return "Tarikh Terima PO wajib diisi bagi status KELUAR PO"
+  }
+  if (isMohonPr(input.status)) {
+    if (isPiecerate(input.kategori) && !input.namaKontraktor) return "Nama Kontraktor wajib diisi bagi kategori PIECERATE"
+  } else if (isPiecerate(input.kategori)) {
     input.noKontrak = ""
     if (!input.namaKontraktor) return "Nama Kontraktor wajib diisi bagi kategori PIECERATE"
   } else if (!input.noKontrak) return "No Kontrak wajib diisi"
-  if (!KONTRAK_STATUS.includes(input.status)) return `Status tidak sah: ${input.status}`
   // Kategori is picked from KONTRAK_KATEGORI in the form; older rows may hold
   // other values, so the server does not reject them.
   if (Number.isNaN(input.nilaiKontrak)) return "Nilai kontrak tidak sah (contoh: 125000.00)"
@@ -96,7 +122,12 @@ export function parseKontrakInput(body: any): KontrakInput | string {
       return "Jenis kerja bagi kategori SEBUTHARGA mesti SEBUTHARGA KAWASAN atau SEBUTHARGA NEGERI"
     }
   }
-  for (const [label, value] of [["Tarikh Mula", input.tarikhMula], ["Tarikh Akhir", input.tarikhAkhir]] as const) {
+  for (const [label, value] of [
+    ["Tarikh Mula", input.tarikhMula],
+    ["Tarikh Akhir", input.tarikhAkhir],
+    ["Tarikh Mohon PR", input.tarikhMohonPr],
+    ["Tarikh Terima PO", input.tarikhTerimaPo],
+  ] as const) {
     if (value && !ISO_DATE.test(value)) return `${label} tidak sah`
   }
   if (input.tarikhMula && input.tarikhAkhir && input.tarikhAkhir < input.tarikhMula) {
