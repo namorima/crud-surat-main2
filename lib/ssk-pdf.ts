@@ -92,7 +92,8 @@ export async function downloadSskPdf(data: SskData) {
   doc.text("SENARAI SEMAK KONTRAK (SSK)", 105, 25, { align: "center" })
   doc.setLineWidth(0.25).line(32.5, 26.6, 184, 26.6)
 
-  doc.setFont("helvetica", "normal").setFontSize(8.5)
+  // Kerja, kawasan and the contractor's name are bold
+  doc.setFont("helvetica", "bold").setFontSize(8.5)
   let y = 32
   const kerja = (data.kerja || "").trim().toUpperCase()
   for (const line of kerja ? (doc.splitTextToSize(kerja, 150) as string[]) : []) {
@@ -102,7 +103,9 @@ export async function downloadSskPdf(data: SskData) {
   doc.text(`FELCRA BERHAD ${(data.kawasan || "").trim().toUpperCase()}`, 105, y, { align: "center" })
   y += 7.5
 
+  doc.setFont("helvetica", "normal")
   doc.text("KONTRAKTOR :", 84.5, y, { align: "right" })
+  doc.setFont("helvetica", "bold")
   doc.text((data.namaKontraktor || "").trim().toUpperCase(), 86.5, y)
 
   // The box holds sections 1-10; its left edge splits the titles from the fields
