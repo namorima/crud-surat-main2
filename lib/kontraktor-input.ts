@@ -17,6 +17,9 @@ export const BANK_SUGGESTIONS = [
   "BANK SIMPANAN NASIONAL",
 ] as const
 
+/** Kategori Kontrak of a contractor (optional). */
+export const KATEGORI_KONTRAKTOR = ["KPR", "ANAK SYARIKAT", "KONTRAK LUAR"] as const
+
 /** Trims and normalises the fields; returns an error message or the clean input. */
 export function parseKontraktorInput(body: any): KontraktorInput | string {
   const text = (value: unknown) => String(value ?? "").trim().replace(/\s+/g, " ")
@@ -27,8 +30,12 @@ export function parseKontraktorInput(body: any): KontraktorInput | string {
     // Account numbers keep digits and dashes only (the form groups digits by 4 with spaces, which are dropped here).
     nomborAkaun: text(body?.nomborAkaun).replace(/[^\d-]/g, ""),
     jenisBank: text(body?.jenisBank).toUpperCase(),
+    kategoriKontrak: text(body?.kategoriKontrak).toUpperCase(),
   }
   if (!input.namaKontraktor) return "Nama Kontraktor wajib diisi"
+  if (input.kategoriKontrak && !(KATEGORI_KONTRAKTOR as readonly string[]).includes(input.kategoriKontrak)) {
+    return `Kategori Kontrak mesti salah satu: ${KATEGORI_KONTRAKTOR.join(", ")}`
+  }
   if (text(body?.nomborAkaun) && !input.nomborAkaun) return "Nombor Akaun hanya boleh mengandungi nombor"
   return input
 }

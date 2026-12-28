@@ -1206,6 +1206,7 @@ function mapKontraktorRow(row: any): Kontraktor {
     namaAkaun: row.nama_akaun || "",
     nomborAkaun: row.nombor_akaun || "",
     jenisBank: row.jenis_bank || "",
+    kategoriKontrak: row.kategori_kontrak || "",
   }
 }
 
@@ -1216,6 +1217,7 @@ function kontraktorToRow(input: KontraktorInput) {
     nama_akaun: input.namaAkaun || null,
     nombor_akaun: input.nomborAkaun || null,
     jenis_bank: input.jenisBank || null,
+    kategori_kontrak: input.kategoriKontrak || null,
   }
 }
 
