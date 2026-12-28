@@ -5,7 +5,7 @@ import type { Kontrak } from "@/types/kontrak"
  * form: the kontrak's kerja, kawasan, contractor, No Kontrak / Vendor No,
  * PR and PO filled in; the other sections are left for each unit to fill.
  */
-export type SskData = Pick<Kontrak, "kerja" | "kawasan" | "namaKontraktor" | "noKontrak" | "noPr" | "tarikhMohonPr" | "noPo" | "tarikhTerimaPo"> & {
+export type SskData = Pick<Kontrak, "kerja" | "kawasan" | "namaKontraktor" | "noKontrak" | "noPr" | "tarikhMohonPr" | "noPo" | "tarikhTerimaPo" | "nilaiKontrak"> & {
   noVendor?: string
 }
 
@@ -14,6 +14,12 @@ const ddmmyyyy = (iso: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "")
   return m ? `${m[3]}/${m[2]}/${m[1]}` : ""
 }
+
+/** RM 45,000.00; "" when the kontrak has no Nilai Kontrak. */
+export const sskNilai = (nilai: number | null | undefined) =>
+  nilai === null || nilai === undefined || !Number.isFinite(nilai)
+    ? ""
+    : `RM ${nilai.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 /** "Field : value" rows of the box; dots = a dotted line when there is no value. */
 type Row = { label: string; value?: string; dots?: boolean; bold?: boolean }
@@ -107,6 +113,14 @@ export async function downloadSskPdf(data: SskData) {
   doc.text("KONTRAKTOR :", 84.5, y, { align: "right" })
   doc.setFont("helvetica", "bold")
   doc.text((data.namaKontraktor || "").trim().toUpperCase(), 86.5, y)
+
+  // Nilai Kontrak under the contractor (a dotted line when the kontrak has none)
+  y += 4.5
+  doc.setFont("helvetica", "normal")
+  doc.text("NILAI KONTRAK :", 84.5, y, { align: "right" })
+  const nilai = sskNilai(data.nilaiKontrak)
+  if (nilai) doc.setFont("helvetica", "bold").text(nilai, 86.5, y)
+  else doc.text("........................................", 86.5, y)
 
   // The box holds sections 1-10; its left edge splits the titles from the fields
   const boxX = 86.8
