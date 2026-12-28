@@ -115,6 +115,9 @@ export function KontrakChart({
               const total = row.paid + row.unpaid
               const nilai = info[row.kawasan]?.[row.noKontrak]?.nilaiKontrak ?? null
               const used = nilai ? Math.round((total / nilai) * 100) : null
+              // Bar length = Jumlah Bayaran / Nilai Kontrak (full bar at 100%; over 100% stays full).
+              // A kontrak without Nilai Kontrak is measured against the largest kontrak in the list.
+              const base = nilai ? Math.max(nilai, total) : top
               return (
                 <li key={row.key}>
                   <div
@@ -145,11 +148,11 @@ export function KontrakChart({
                   <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--viz-track)]" aria-hidden>
                     <div
                       className="motion-bar h-full"
-                      style={{ width: `${top ? (row.paid / top) * 100 : 0}%`, background: "var(--viz-1)", animationDelay: `${Math.min(i, 8) * 40}ms` }}
+                      style={{ width: `${base ? (row.paid / base) * 100 : 0}%`, background: "var(--viz-1)", animationDelay: `${Math.min(i, 8) * 40}ms` }}
                     />
                     <div
                       className="motion-bar h-full"
-                      style={{ width: `${top ? (row.unpaid / top) * 100 : 0}%`, background: "var(--viz-2)", animationDelay: `${Math.min(i, 8) * 40}ms` }}
+                      style={{ width: `${base ? (row.unpaid / base) * 100 : 0}%`, background: "var(--viz-2)", animationDelay: `${Math.min(i, 8) * 40}ms` }}
                     />
                   </div>
                   <span className="text-caption-2-regular text-text-tertiary tabular-nums">
