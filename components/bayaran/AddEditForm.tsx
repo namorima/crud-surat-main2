@@ -71,6 +71,7 @@ const EMPTY_FORM = {
   wangTahanan: "",
   bayaranKe: "",
   bayaranAkhir: false,
+  noMigo: "",
   kategori: "",
   noKontrak: "",
   namaKontraktor: "",
@@ -472,6 +473,21 @@ export function AddEditForm({
                   </div>
                 )}
               </div>
+
+              {/* No MIGO (GR): KEMAJUAN only; other jenis hide it (and the value is not saved) */}
+              {canWangTahanan && (
+                <Field label="No MIGO (GR)" htmlFor="noMigo">
+                  <Input
+                    id="noMigo"
+                    value={formData.noMigo || ""}
+                    onChange={(e) => setFormData((prev: any) => ({ ...prev, noMigo: e.target.value }))}
+                    placeholder="Contoh: 5000123456"
+                    autoComplete="off"
+                    maxLength={50}
+                    disabled={locked}
+                  />
+                </Field>
+              )}
 
               {isLebih5k ? (
                 // LEBIH 5K: Kategori and No Kontrak are hidden (and cleared); the

@@ -66,6 +66,8 @@ export async function POST(request: NextRequest) {
       // Only a KEMAJUAN bayaran can be the last (Akhir) one (left as is when not sent)
       bayaranAkhir:
         validatedData.bayaranAkhir === undefined ? undefined : validatedData.jenisBayaran === "KEMAJUAN" && validatedData.bayaranAkhir,
+      // Only a KEMAJUAN bayaran keeps No MIGO (GR) (left as is when not sent)
+      noMigo: validatedData.noMigo === undefined || validatedData.jenisBayaran === "KEMAJUAN" ? validatedData.noMigo : "",
       // Only a KEMAJUAN bayaran keeps Wang Tahanan (left as is when not sent)
       wangTahanan:
         validatedData.wangTahanan === undefined || validatedData.jenisBayaran === "KEMAJUAN" ? validatedData.wangTahanan : "",
