@@ -13,6 +13,7 @@ import { BAYARAN_AUDIT_FIELDS, diffRows, type Actor } from "./audit"
 import { hashPassword, isHashedPassword } from "./password"
 import { getKomenSummary } from "./surat-komen"
 import { selectAll } from "./select-all"
+import { parseFailKulit } from "./fail-kulit"
 import { AKTIF_TANPA_PO, aktifTanpaPo, isPiecerate, kontrakNoKey, nomborBertindih } from "./kontrak-input"
 
 // ===== SURAT FUNCTIONS =====
@@ -1481,6 +1482,7 @@ function mapFailRow(row: any): Fail {
     noLocker: row.no_locker || "",
     noFail: row.no_fail,
     noRujukanFail: row.no_rujukan_fail || "",
+    kulit: parseFailKulit(row.kulit),
     pecahan: row.pecahan || "",
     pecahanKecil: row.pecahan_kecil || "",
     unit: row.unit,
@@ -1512,6 +1514,7 @@ export async function addFail(failData: Omit<Fail, "id" | "isActive">): Promise<
         no_locker: failData.noLocker || null,
         no_fail: failData.noFail,
         no_rujukan_fail: failData.noRujukanFail?.trim() || null,
+        kulit: parseFailKulit(failData.kulit),
         pecahan: failData.pecahan || null,
         pecahan_kecil: failData.pecahanKecil || null,
         unit: failData.unit,
@@ -1537,6 +1540,7 @@ export async function updateFail(id: string, failData: Omit<Fail, "id" | "isActi
         no_locker: failData.noLocker || null,
         no_fail: failData.noFail,
         no_rujukan_fail: failData.noRujukanFail?.trim() || null,
+        kulit: parseFailKulit(failData.kulit),
         pecahan: failData.pecahan || null,
         pecahan_kecil: failData.pecahanKecil || null,
         unit: failData.unit,
