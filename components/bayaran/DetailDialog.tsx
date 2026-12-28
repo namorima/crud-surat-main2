@@ -1,11 +1,13 @@
 "use client"
 
-import type { ComponentType, ReactNode } from "react"
+import { useState, type ComponentType, type ReactNode } from "react"
+import { toast } from "sonner"
 import {
   RiCheckLine,
   RiCloseLine,
   RiDeleteBinLine,
   RiEditLine,
+  RiFileDownloadLine,
   RiFileEditLine,
   RiInboxArchiveLine,
   RiLoader4Line,
@@ -38,7 +40,65 @@ import { StageDots, isBayaranBatal, isBayaranHold, isBayaranSelesai } from "@/co
 type IconComponent = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>
 
 /** Kerja and nilai of the record's kontrak, from /api/bayaran-form-data `kontrakInfo`. */
-export type KontrakInfo = { kerja: string; nilaiKontrak: number | null }
+export type KontrakInfo = {
+  kerja: string
+  nilaiKontrak: number | null
+  /** For the Borang SSK (YYYY-MM-DD dates) */
+  noPo?: string
+  tarikhTerimaPo?: string
+  noPr?: string
+  tarikhMohonPr?: string
+}
+
+/**
+ * Borang SSK of a KEMAJUAN Rekod Bayaran: the kontrak's details (from `kontrakInfo`),
+ * Vendor No from Kerja → Kontraktor and the record's No MIGO (GR) in section 7.
+ */
+function SskButton({ bayaran, kontrakInfo }: { bayaran: Bayaran; kontrakInfo?: KontrakInfo }) {
+  const [busy, setBusy] = useState(false)
+  const download = async () => {
+    setBusy(true)
+    try {
+      let noVendor = ""
+      const nama = (bayaran.namaKontraktor || "").trim()
+      if (nama) {
+        const response = await fetch(`/api/kontraktor/maklumat?nama=${encodeURIComponent(nama)}`).catch(() => null)
+        if (response?.ok) noVendor = ((await response.json()) as { noVendor?: string }).noVendor || ""
+      }
+      const { downloadSskPdf } = await import("@/lib/ssk-pdf")
+      await downloadSskPdf({
+        kerja: kontrakInfo?.kerja || "",
+        kawasan: bayaran.daripada || "",
+        namaKontraktor: nama,
+        noKontrak: bayaran.noKontrak || "",
+        nilaiKontrak: kontrakInfo?.nilaiKontrak ?? null,
+        noPr: kontrakInfo?.noPr || "",
+        tarikhMohonPr: kontrakInfo?.tarikhMohonPr || "",
+        noPo: kontrakInfo?.noPo || "",
+        tarikhTerimaPo: kontrakInfo?.tarikhTerimaPo || "",
+        noVendor,
+        noMigo: (bayaran.noMigo || "").trim(),
+      })
+    } catch (error) {
+      console.error("Error generating SSK:", error)
+      toast.error("Gagal menyediakan Borang SSK")
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={download}
+      disabled={busy}
+      aria-label="Download Borang SSK (PDF)"
+      title="Download Borang SSK (PDF)"
+      className="motion-press inline-flex size-7 cursor-pointer items-center justify-center rounded-lg text-foreground-icon-secondary outline-none transition-colors hover:bg-background-secondary-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:cursor-wait disabled:opacity-60"
+    >
+      {busy ? <RiLoader4Line className="size-4.5 animate-spin" aria-hidden /> : <RiFileDownloadLine className="size-4.5" aria-hidden />}
+    </button>
+  )
+}
 
 interface DetailDialogProps {
   showDetailDialog: boolean
@@ -119,6 +179,8 @@ function Timeline({ steps, cancelled, formatDate }: { steps: Step[]; cancelled: 
     </ol>
   )
 }
+
+const isKemajuan = (b: Bayaran) => (b.jenisBayaran || "").trim().toUpperCase() === "KEMAJUAN"
 
 /** "Detail Rekod Bayaran": compact BoardUI view with Tutup / Edit / Share / Padam. */
 export function DetailDialog({
@@ -220,9 +282,11 @@ export function DetailDialog({
                 HOLD / KIV
               </Chip>
             )}
-            {b && !readOnly && canViewAudit(user) && (
-              <span className="ms-auto">
-                <AuditButton type="bayaran" id={b.id} title={`Rekod Bayaran #${b.ids ?? b.id}`} />
+            {b && !readOnly && (isKemajuan(b) || canViewAudit(user)) && (
+              <span className="ms-auto flex items-center gap-1">
+                {/* Borang SSK: KEMAJUAN only, left of the audit (clock) button */}
+                {isKemajuan(b) && <SskButton bayaran={b} kontrakInfo={kontrakInfo} />}
+                {canViewAudit(user) && <AuditButton type="bayaran" id={b.id} title={`Rekod Bayaran #${b.ids ?? b.id}`} />}
               </span>
             )}
           </div>

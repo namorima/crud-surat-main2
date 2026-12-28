@@ -7,6 +7,8 @@ import type { Kontrak } from "@/types/kontrak"
  */
 export type SskData = Pick<Kontrak, "kerja" | "kawasan" | "namaKontraktor" | "noKontrak" | "noPr" | "tarikhMohonPr" | "noPo" | "tarikhTerimaPo" | "nilaiKontrak"> & {
   noVendor?: string
+  /** No MIGO (GR) of a Rekod Bayaran, filled into section 7 (from Rekod Bayaran only) */
+  noMigo?: string
 }
 
 /** YYYY-MM-DD → DD/MM/YYYY ("" stays ""). */
@@ -58,7 +60,7 @@ export function sskSections(data: SskData): Section[] {
         { label: "DATE", dots: true },
       ],
     },
-    { title: "7. UNTUK DI ISI OLEH PEMOHON", rows: [{ label: "MIGO NO./GR" }, { label: "DATE" }] },
+    { title: "7. UNTUK DI ISI OLEH PEMOHON", rows: [{ label: "MIGO NO./GR", value: filled(data.noMigo || "") }, { label: "DATE" }] },
     {
       title: "8. UNTUK DI ISI OLEH UNIT KEWANGAN",
       rows: [{ label: "INV/MIRO PEROLEHAN DOC NO.", dots: true }, { label: "TANDATANGAN" }, { label: "NAMA" }, { label: "DATE", dots: true }],
