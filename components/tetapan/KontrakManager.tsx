@@ -3,7 +3,7 @@
 import type React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { RiAddLine, RiArrowDownSLine, RiArrowUpDownLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiFileDownloadLine, RiLoader4Line, RiRefreshLine, RiSearchLine, RiTableLine } from "@remixicon/react"
+import { RiAddLine, RiArrowDownSLine, RiArrowUpDownLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiFileDownloadLine, RiFileExcel2Line, RiLoader4Line, RiRefreshLine, RiSearchLine, RiTableLine } from "@remixicon/react"
 import { IconTip } from "@/components/shared/icon-tip"
 import { BulkTableDialog, toIsoDate } from "@/components/tetapan/BulkTableDialog"
 import type { Kontrak, KontrakInput, KontrakStatus } from "@/types/kontrak"
@@ -40,6 +40,7 @@ import { AKTIF_TANPA_PO, JENIS_KERJA, JENIS_KERJA_SEBUTHARGA, KONTRAK_KATEGORI, 
 import { FormField, dialogBodyClass, dialogFooterClass, dialogFrameClass, dialogHeaderClass } from "@/components/dashboard/form-field"
 import { KontraktorFormDialog } from "@/components/tetapan/KontraktorManager"
 import { KawasanFormDialog } from "@/components/tetapan/KawasanManager"
+import { KontrakExcelDialog } from "@/components/tetapan/KontrakExcelDialog"
 
 /** The form keeps nilai as typed text; the server parses it. */
 type EotRow = { kali: string; tarikh: string }
@@ -281,6 +282,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
   }
   const [syncing, setSyncing] = useState(false)
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [excelOpen, setExcelOpen] = useState(false)
 
   const load = async () => {
     setLoading(true)
@@ -550,8 +552,23 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
             rekod bayaran sedia ada.
           </CardDescription>
         </div>
+        <div className="flex shrink-0 gap-2">
+          {/* Download Excel: everyone who sees the tab; Status and Kategori are picked first */}
+          <IconTip label="Download Excel">
+            <Button
+              variant="outline"
+              size="sm"
+              className="size-8 px-0"
+              onClick={() => setExcelOpen(true)}
+              disabled={loading || items.length === 0}
+              aria-label="Download Excel"
+            >
+              <RiFileExcel2Line />
+            </Button>
+          </IconTip>
+          <KontrakExcelDialog open={excelOpen} onOpenChange={setExcelOpen} items={items} status={statusFilter} kategori={kategoriActive} />
         {canEdit && (
-          <div className="flex shrink-0 gap-2">
+          <>
             <IconTip label="Kemas kini Bayaran: salin semula nama kontraktor ke semua rekod bayaran">
               <Button variant="outline" size="sm" className="size-8 px-0" onClick={syncAll} disabled={syncing} aria-label="Kemas kini Bayaran">
                 {syncing ? <RiLoader4Line className="animate-spin" /> : <RiRefreshLine />}
@@ -601,8 +618,9 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                 { key: "status", label: "Status", width: 130, options: KONTRAK_STATUS },
               ]}
             />
-          </div>
+          </>
         )}
+        </div>
       </CardHeader>
 
       <CardContent className="space-y-3">
