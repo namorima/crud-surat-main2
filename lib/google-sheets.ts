@@ -737,6 +737,7 @@ export async function getAllFail(): Promise<Fail[]> {
       noLocker: row[1] || "",
       noFail: row[2] || "",
       noRujukanFail: "",
+      kulit: [],
       pecahan: row[3] || "",
       pecahanKecil: row[4] || "",
       unit: row[6] || "", // Column G (index 6)

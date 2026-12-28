@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import {
   RiAddLine,
   RiCheckboxCircleLine,
+  RiCloseLine,
   RiDeleteBinLine,
   RiEditLine,
   RiFilter3Line,
@@ -15,7 +16,8 @@ import {
   RiSearchLine,
   RiTableLine,
 } from "@remixicon/react"
-import type { Fail } from "@/types/fail"
+import type { Fail, FailKulit } from "@/types/fail"
+import { kulitTerkini, nextKulit } from "@/lib/fail-kulit"
 import type { Locker } from "@/types/locker"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -104,6 +106,20 @@ function Field({
   )
 }
 
+/** The latest kulit (KLT) under the fail number: "KLT 2 · dibuka 03/12/2026" (+ "(3 kulit)"). */
+function KulitLine({ kulit, className }: { kulit: FailKulit[]; className?: string }) {
+  const terkini = kulitTerkini(kulit)
+  if (!terkini) return null
+  const count = kulit.filter((row) => row.kulit || row.tarikhBuka).length
+  const tarikh = terkini.tarikhBuka ? terkini.tarikhBuka.split("-").reverse().join("/") : ""
+  return (
+    <span className={cx("text-caption-1-regular text-text-tertiary tabular-nums", className)}>
+      {[terkini.kulit && `KLT ${terkini.kulit}`, tarikh && `dibuka ${tarikh}`].filter(Boolean).join(" · ")}
+      {count > 1 && ` (${count} kulit)`}
+    </span>
+  )
+}
+
 /** Tetapan → Setup Fail: the fail list each unit picks from when filing a surat. */
 export function FailManager({
   canEdit,
@@ -118,7 +134,7 @@ export function FailManager({
   /** Switches to the Setup Locker tab (from the form's "no locker" hint). */
   onOpenLocker?: () => void
 }) {
-  const empty: FailForm = { part: "", noLocker: "", noFail: "", noRujukanFail: "", pecahan: "", pecahanKecil: "", unit: canViewAll ? "" : userUnit }
+  const empty: FailForm = { part: "", noLocker: "", noFail: "", noRujukanFail: "", kulit: [{ kulit: "1", tarikhBuka: "" }], pecahan: "", pecahanKecil: "", unit: canViewAll ? "" : userUnit }
 
   const [items, setItems] = useState<Fail[]>([])
   // Mod Jadual (bulk add); reloadKey re-reads the list after it saves
@@ -269,12 +285,18 @@ export function FailManager({
       noLocker: fail.noLocker,
       noFail: fail.noFail,
       noRujukanFail: fail.noRujukanFail,
+      kulit: fail.kulit.length ? fail.kulit : [{ kulit: "1", tarikhBuka: "" }],
       pecahan: fail.pecahan,
       pecahanKecil: fail.pecahanKecil,
       unit: fail.unit,
     })
     setFormOpen(true)
   }
+
+  // Kulit (KLT) rows; the form always keeps at least one
+  const setKulit = (update: (rows: FailKulit[]) => FailKulit[]) => setForm((prev) => ({ ...prev, kulit: update(prev.kulit) }))
+  const setKulitField = (i: number, field: keyof FailKulit, value: string) =>
+    setKulit((rows) => rows.map((row, j) => (j === i ? { ...row, [field]: value } : row)))
 
   const setField = (field: keyof FailForm) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((prev) => ({ ...prev, [field]: e.target.value }))
@@ -285,12 +307,15 @@ export function FailManager({
       toast.error("Sila isi Unit, Part, No. Locker dan No. Fail")
       return
     }
+    // The single default row (KLT 1, no date) is the empty state, not a kulit to save
+    const loneDefault = form.kulit.length === 1 && !form.kulit[0].tarikhBuka && ["", "1"].includes(form.kulit[0].kulit.trim())
+    const payload = { ...form, kulit: loneDefault ? [] : form.kulit }
     setSaving(true)
     try {
       const response = await fetch(editing ? `/api/fail/${editing.id}` : "/api/fail", {
         method: editing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editing ? form : { ...form, disableExisting: duplicates.length > 0 && disableOld }),
+        body: JSON.stringify(editing ? payload : { ...payload, disableExisting: duplicates.length > 0 && disableOld }),
       })
       if (!response.ok) throw new Error("Failed to save fail")
       const { disabledIds = [], ...saved }: Fail & { disabledIds?: string[] } = await response.json()
@@ -506,6 +531,7 @@ export function FailManager({
                             {!fail.isActive && <InactiveChip />}
                           </span>
                           {fail.noRujukanFail && <span className="block text-caption-1-regular text-text-tertiary">{fail.noRujukanFail}</span>}
+                          <KulitLine kulit={fail.kulit} className="block" />
                         </td>
                         <td>{fail.pecahan || <Dash />}</td>
                         <td className="text-text-secondary">{fail.pecahanKecil || <Dash />}</td>
@@ -538,6 +564,7 @@ export function FailManager({
                       </span>
                     )}
                     {fail.noRujukanFail && <span className="text-caption-1-regular text-text-secondary">Rujukan: {fail.noRujukanFail}</span>}
+                    <KulitLine kulit={fail.kulit} />
                     <span className="text-caption-1-regular text-text-tertiary">
                       {[fail.unit, fail.noLocker && `Locker ${fail.noLocker}`].filter(Boolean).join(" · ")}
                     </span>
@@ -682,6 +709,51 @@ export function FailManager({
               <Field label="No Rujukan Fail" htmlFor="fail-no-rujukan">
                 <Input id="fail-no-rujukan" value={form.noRujukanFail} onChange={setField("noRujukanFail")} placeholder="Contoh: FELCRA/PJ/100-2/3" />
               </Field>
+              {/* Kulit (KLT) rows: each with its Tarikh Buka Fail; "Tambah kulit" adds the next one below */}
+              <div className="grid gap-2">
+                {form.kulit.map((row, i) => (
+                  <div key={i} className="flex items-end gap-2">
+                    <div className="grid flex-1 grid-cols-2 gap-3">
+                      <Field label="Kulit (KLT)" htmlFor={`fail-kulit-${i}`}>
+                        <Input
+                          id={`fail-kulit-${i}`}
+                          value={row.kulit}
+                          onChange={(e) => setKulitField(i, "kulit", e.target.value)}
+                          inputMode="numeric"
+                          placeholder={String(i + 1)}
+                          autoComplete="off"
+                        />
+                      </Field>
+                      <Field label={`Tarikh Buka Fail KLT ${row.kulit || i + 1}`} htmlFor={`fail-kulit-tarikh-${i}`}>
+                        <Input
+                          id={`fail-kulit-tarikh-${i}`}
+                          type="date"
+                          value={row.tarikhBuka}
+                          onChange={(e) => setKulitField(i, "tarikhBuka", e.target.value)}
+                        />
+                      </Field>
+                    </div>
+                    {form.kulit.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label={`Buang kulit ${row.kulit || i + 1}`}
+                        onClick={() => setKulit((rows) => rows.filter((_, j) => j !== i))}
+                        className="mb-0.5 flex size-9 cursor-pointer items-center justify-center rounded-lg text-foreground-icon-secondary outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                      >
+                        <RiCloseLine className="size-4" aria-hidden />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setKulit((rows) => [...rows, { kulit: nextKulit(rows), tarikhBuka: "" }])}
+                  className="inline-flex cursor-pointer items-center gap-1 self-start rounded-md text-caption-1-medium text-accent-600 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring dark:text-accent-400"
+                >
+                  <RiAddLine className="size-4" aria-hidden />
+                  Tambah kulit
+                </button>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Pecahan" htmlFor="fail-pecahan">
                   <Input id="fail-pecahan" value={form.pecahan} onChange={setField("pecahan")} />

@@ -59,6 +59,7 @@ The application uses a **dual-database architecture**:
    - Columns: `id`, `part`, `no_locker`, `no_fail`, `pecahan`, `pecahan_kecil`, `unit`, `is_active` (default true), `disabled_at`, `created_at`
    - `is_active`/`disabled_at` from [add-fail-active.sql](add-fail-active.sql): a disabled fail is not offered in the Surat form; `surat.fail` stores the text `"<no_locker> <no_fail>"`, so old surat are unchanged
    - `no_rujukan_fail` (No Rujukan Fail, optional text) from [add-surat-no-bilangan-fail-rujukan.sql](add-surat-no-bilangan-fail-rujukan.sql): in the Setup Fail form under No. Fail, shown under the No. Fail in the list and searchable
+   - `kulit` (jsonb `[{ kulit, tarikhBuka }]`, `[]` when none) from [add-fail-kulit.sql](add-fail-kulit.sql): Kulit (KLT) rows under No Rujukan Fail in Tambah / Kemaskini Fail, each "Kulit (KLT)" | "Tarikh Buka Fail KLT N"; a new form starts at KLT 1, "Tambah kulit" adds the next number below, × removes a row (one always stays); the lone default KLT 1 without a date is saved as `[]`. `parseFailKulit()` ([lib/fail-kulit.ts](lib/fail-kulit.ts)) cleans them in `addFail()` / `updateFail()` / `mapFailRow()`; the list shows the latest under the No. Fail ("KLT 2 · dibuka 03/12/2026 (2 kulit)")
    - Parts: "HASIL", "PERTANIAN AM", "KONTRAK"
 
 4. **`users`** - User authentication and profile
