@@ -13,7 +13,7 @@ import { BAYARAN_AUDIT_FIELDS, diffRows, type Actor } from "./audit"
 import { hashPassword, isHashedPassword } from "./password"
 import { getKomenSummary } from "./surat-komen"
 import { selectAll } from "./select-all"
-import { isPiecerate, kontrakNoKey } from "./kontrak-input"
+import { AKTIF_TANPA_PO, aktifTanpaPo, isPiecerate, kontrakNoKey } from "./kontrak-input"
 
 // ===== SURAT FUNCTIONS =====
 
@@ -949,6 +949,9 @@ function mapKontrakRow(row: any): Kontrak {
     kawasan: row.kawasan || "",
     noKontrak: row.no_kontrak || "",
     noPo: row.no_po || "",
+    tarikhTerimaPo: row.tarikh_terima_po || "",
+    noPr: row.no_pr || "",
+    tarikhMohonPr: row.tarikh_mohon_pr || "",
     kategori: row.kategori || "",
     namaKontraktor: row.nama_kontraktor || "",
     tarikhMula: row.tarikh_mula || "",
@@ -970,6 +973,9 @@ function kontrakToRow(input: KontrakInput) {
     kawasan: input.kawasan,
     no_kontrak: input.noKontrak || null,
     no_po: input.noPo || null,
+    tarikh_terima_po: input.tarikhTerimaPo || null,
+    no_pr: input.noPr || null,
+    tarikh_mohon_pr: input.tarikhMohonPr || null,
     kategori: input.kategori || null,
     nama_kontraktor: input.namaKontraktor || null,
     tarikh_mula: input.tarikhMula || null,
@@ -1055,10 +1061,14 @@ async function lookupNamaKontraktor(noKontrak: string, daripada: string): Promis
  * ("JLNDK21/26" = "JLNDK 21/26"); other kawasan may reuse the number.
  */
 async function assertKontrakUnique(input: KontrakInput, exceptId?: string) {
-  let query = supabaseAdmin.from("kontrak").select("id, no_kontrak, kategori, nama_kontraktor").ilike("kawasan", input.kawasan)
+  let query = supabaseAdmin.from("kontrak").select("id, no_kontrak, no_pr, kategori, nama_kontraktor").ilike("kawasan", input.kawasan)
   if (exceptId) query = query.neq("id", exceptId)
   const { data, error } = await query
   if (error) throw error
+  // A PR number is used once per kawasan
+  const prKey = kontrakNoKey(input.noPr)
+  const samePr = prKey ? data?.find((row) => kontrakNoKey(row.no_pr || "") === prKey) : undefined
+  if (samePr) throw new Error(`No PR ${input.noPr} sudah wujud bagi kawasan ${input.kawasan} (${samePr.no_pr})`)
   // PIECERATE (no number): one per kawasan and contractor
   if (isPiecerate(input.kategori)) {
     const nama = input.namaKontraktor.toUpperCase()
@@ -1074,8 +1084,14 @@ async function assertKontrakUnique(input: KontrakInput, exceptId?: string) {
   }
 }
 
+/** AKTIF needs a No PO (aktifTanpaPo()); thrown as a 400. */
+function assertAktifPo(input: KontrakInput, previousStatus?: string | null) {
+  if (aktifTanpaPo(input, previousStatus)) throw Object.assign(new Error(AKTIF_TANPA_PO), { status: 400 })
+}
+
 export async function addKontrak(input: KontrakInput): Promise<{ kontrak: Kontrak; bayaranUpdated: number }> {
   try {
+    assertAktifPo(input)
     await assertKontrakUnique(input)
     const { data, error } = await supabaseAdmin
       .from("kontrak")
@@ -1088,7 +1104,7 @@ export async function addKontrak(input: KontrakInput): Promise<{ kontrak: Kontra
     return { kontrak: { ...mapKontrakRow(data), namaKontraktor: input.namaKontraktor }, bayaranUpdated }
   } catch (error: any) {
     console.error("Error adding kontrak to Supabase:", error)
-    throw new Error(error.message)
+    throw Object.assign(new Error(error.message), { status: error.status })
   }
 }
 
@@ -1097,6 +1113,9 @@ export async function updateKontrak(
   input: KontrakInput,
 ): Promise<{ kontrak: Kontrak; bayaranUpdated: number }> {
   try {
+    const { data: before, error: beforeError } = await supabaseAdmin.from("kontrak").select("status").eq("id", id).maybeSingle()
+    if (beforeError) throw beforeError
+    assertAktifPo(input, before?.status)
     await assertKontrakUnique(input, id)
     const { data, error } = await supabaseAdmin
       .from("kontrak")
@@ -1111,7 +1130,7 @@ export async function updateKontrak(
     return { kontrak: mapKontrakRow(data), bayaranUpdated }
   } catch (error: any) {
     console.error("Error updating kontrak in Supabase:", error)
-    throw new Error(error.message)
+    throw Object.assign(new Error(error.message), { status: error.status })
   }
 }
 
