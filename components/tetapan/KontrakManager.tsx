@@ -36,7 +36,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { RowActions } from "@/components/dashboard/row-actions"
 import { bayaranKategoriChip } from "@/lib/ui-status"
 import { cx } from "@/utils/cx"
-import { AKTIF_TANPA_PO, JENIS_KERJA, JENIS_KERJA_SEBUTHARGA, KONTRAK_KATEGORI, KONTRAK_STATUS, aktifTanpaPo, isKeluarPo, isMohonPr, isPiecerate, isSebutharga, jenisKerjaFor, kontrakNoKey, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
+import { AKTIF_TANPA_PO, JENIS_KERJA, JENIS_KERJA_SEBUTHARGA, KONTRAK_KATEGORI, KONTRAK_STATUS, aktifTanpaPo, isKeluarPo, isMohonPr, isPiecerate, isSebutharga, jenisKerjaFor, kontrakNoKey, nomborBertindih, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
 import { FormField, dialogBodyClass, dialogFooterClass, dialogFrameClass, dialogHeaderClass } from "@/components/dashboard/form-field"
 import { KontraktorFormDialog } from "@/components/tetapan/KontraktorManager"
 import { KawasanFormDialog } from "@/components/tetapan/KawasanManager"
@@ -225,13 +225,13 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
     if (piecerate || mohonPr || !key || !kawasan) return null
     return items.find((item) => item.id !== editing?.id && item.kawasan.toUpperCase() === kawasan && kontrakNoKey(item.noKontrak) === key) ?? null
   }, [piecerate, mohonPr, form.noKontrak, form.kawasan, items, editing])
-  // The same No PR already in this kawasan
-  const duplicatePr = useMemo(() => {
-    const key = kontrakNoKey(form.noPr)
-    const kawasan = form.kawasan.trim().toUpperCase()
-    if (!mohonPr || !key || !kawasan) return null
-    return items.find((item) => item.id !== editing?.id && item.kawasan.toUpperCase() === kawasan && kontrakNoKey(item.noPr) === key) ?? null
-  }, [mohonPr, form.noPr, form.kawasan, items, editing])
+  // No PR / No PO already used by another kontrak (any kawasan), or the PR and PO the same
+  const nomborClash = useMemo(
+    () => nomborBertindih(form, items.filter((item) => item.id !== editing?.id)),
+    [form.noPr, form.noPo, items, editing],
+  )
+  const prClash = nomborClash?.field === "noPr" ? nomborClash.message : ""
+  const poClash = nomborClash?.field === "noPo" ? nomborClash.message : ""
   // A PIECERATE kontrak of the same kawasan and contractor, other than the row being edited
   const duplicatePiecerate = useMemo(() => {
     const kawasan = form.kawasan.trim().toUpperCase()
@@ -431,16 +431,16 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       toast.error("Tarikh Mohon PR wajib diisi bagi status MOHON PR")
       return
     }
-    if (duplicatePr) {
-      toast.error(`No PR ini sudah wujud bagi kawasan ${duplicatePr.kawasan} (${duplicatePr.noPr})`)
-      return
-    }
     if (keluarPo && !form.noPo.trim()) {
       toast.error("No Purchase Order (PO) wajib diisi bagi status KELUAR PO")
       return
     }
     if (keluarPo && !form.tarikhTerimaPo) {
       toast.error("Tarikh Terima PO wajib diisi bagi status KELUAR PO")
+      return
+    }
+    if (nomborClash) {
+      toast.error(nomborClash.message)
       return
     }
     if (aktifTanpaPo(form, editing?.status)) {
@@ -1003,12 +1003,12 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                         onChange={setField("noPr")}
                         required
                         autoComplete="off"
-                        aria-invalid={!!duplicatePr}
-                        className={cx(duplicatePr && "ring-2 ring-border-error-default")}
+                        aria-invalid={!!prClash}
+                        className={cx(prClash && "ring-2 ring-border-error-default")}
                       />
-                      {duplicatePr && (
+                      {prClash && (
                         <p role="alert" className="text-caption-2-regular text-text-destructive">
-                          Sudah wujud bagi {duplicatePr.kawasan}: {duplicatePr.noPr}
+                          {prClash}
                         </p>
                       )}
                     </FormField>
@@ -1022,7 +1022,20 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                 <FormSection title="Purchase Order (PO)">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <FormField label="No Purchase Order (PO)" htmlFor="kontrak-po" required>
-                      <Input id="kontrak-po" value={form.noPo} onChange={setField("noPo")} required autoComplete="off" />
+                      <Input
+                        id="kontrak-po"
+                        value={form.noPo}
+                        onChange={setField("noPo")}
+                        required
+                        autoComplete="off"
+                        aria-invalid={!!poClash}
+                        className={cx(poClash && "ring-2 ring-border-error-default")}
+                      />
+                      {poClash && (
+                        <p role="alert" className="text-caption-2-regular text-text-destructive">
+                          {poClash}
+                        </p>
+                      )}
                     </FormField>
                     <FormField label="Tarikh Terima PO" htmlFor="kontrak-tarikh-po" required>
                       <Input id="kontrak-tarikh-po" type="date" value={form.tarikhTerimaPo} onChange={setField("tarikhTerimaPo")} required />
