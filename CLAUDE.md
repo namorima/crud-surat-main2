@@ -98,6 +98,7 @@ The application uses a **dual-database architecture**:
 9. **`status_config`** - Status configurations
    - Columns: `id`, `status`, `color_hex`, `kategori`, `created_at`
    - Categories: "STATUS LADANG", "STATUS BAYARAN"
+   - `urutan` (integer, optional) from [add-status-bayaran-estet-kewangan-hq.sql](add-status-bayaran-estet-kewangan-hq.sql) orders the choices (`getStatusBayaranData()` / `getStatusLadangData()`: by urutan, NULL last, then by name). STATUS BAYARAN order: BATAL, DALAM PROSES, HOLD / KIV, KEWANGAN, ESTET KOMERSIAL (`#86efac`), PEROLEHAN, KEWANGAN HQ (`#f472b6`), SELESAI
 
 10. **`share_links`** - Share link data
    - Columns: `id`, `link_id`, `filter_json`, `created_by`, `created_at`, `expires_at`, `description`, `access_count`

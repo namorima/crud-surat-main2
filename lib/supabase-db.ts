@@ -745,6 +745,7 @@ export async function getStatusLadangData() {
       .from("status_config")
       .select("*")
       .eq("kategori", "STATUS LADANG")
+      .order("urutan", { ascending: true, nullsFirst: false })
       .order("status")
 
     if (error) throw error
@@ -1428,6 +1429,7 @@ export async function getStatusBayaranData() {
       .from("status_config")
       .select("*")
       .eq("kategori", "STATUS BAYARAN")
+      .order("urutan", { ascending: true, nullsFirst: false })
       .order("status")
 
     if (error) throw error
