@@ -149,6 +149,7 @@ export default function BayaranPage() {
     wangTahanan: "",
     bayaranKe: "",
     bayaranAkhir: false,
+    noMigo: "",
     kategori: "",
     noKontrak: "",
     namaKontraktor: "",
@@ -989,6 +990,8 @@ export default function BayaranPage() {
         bayaranKe: fields.jenisBayaran === WCP ? "" : fields.bayaranKe,
         // Akhir: KEMAJUAN only
         bayaranAkhir: fields.jenisBayaran === KEMAJUAN && fields.bayaranAkhir,
+        // No MIGO (GR): KEMAJUAN only
+        noMigo: fields.jenisBayaran === KEMAJUAN ? fields.noMigo.trim() : "",
         user: user?.name || "Unknown",
       };
 
@@ -1032,6 +1035,7 @@ export default function BayaranPage() {
           wangTahanan: "",
           bayaranKe: "",
           bayaranAkhir: false,
+          noMigo: "",
           kategori: "",
           noKontrak: "",
           namaKontraktor: "",
@@ -1096,6 +1100,7 @@ export default function BayaranPage() {
       wangTahanan: (bayaran.wangTahanan || "").replace(/[^\d.-]/g, ""),
       bayaranKe: bayaran.bayaranKe,
       bayaranAkhir: !!bayaran.bayaranAkhir,
+      noMigo: bayaran.noMigo || "",
       kategori: bayaran.kategori,
       noKontrak: bayaran.noKontrak,
       namaKontraktor: bayaran.namaKontraktor || "",
