@@ -82,6 +82,10 @@ export function KontrakExcelDialog({
           kontraktor.set(row.namaKontraktor.trim().toUpperCase(), { noVendor: row.noVendor || "", kategoriKontrak: row.kategoriKontrak || "" })
         }
       }
+      // Nilai Bayaran and Status Bayaran from Rekod Bayaran (blank if the user cannot read it)
+      const { downloadKontrakExcel, bayaranByKontrak } = await import("@/lib/kontrak-excel")
+      const bayaranResponse = await fetch("/api/bayaran").catch(() => null)
+      const bayaran = bayaranResponse?.ok ? bayaranByKontrak(await bayaranResponse.json()) : null
       const rows = [...selected].sort(
         (a, b) => a.kawasan.localeCompare(b.kawasan) || (a.noKontrak || a.noPr || "").localeCompare(b.noKontrak || b.noPr || "", undefined, { numeric: true }),
       )
@@ -90,8 +94,7 @@ export function KontrakExcelDialog({
       const now = new Date()
       const tarikh = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`
       const statusPart = status === "ALL" ? "" : `-${status.replace(/\s+/g, "_")}`
-      const { downloadKontrakExcel } = await import("@/lib/kontrak-excel")
-      await downloadKontrakExcel(rows, kontraktor, `Kontrak-${part.slice(0, 60)}${statusPart}-${tarikh}.xlsx`)
+      await downloadKontrakExcel(rows, kontraktor, `Kontrak-${part.slice(0, 60)}${statusPart}-${tarikh}.xlsx`, bayaran)
       toast.success(`${rows.length} kontrak dimuat turun`)
       onOpenChange(false)
     } catch (error) {
