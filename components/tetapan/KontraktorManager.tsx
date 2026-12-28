@@ -30,9 +30,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { RowActions } from "@/components/dashboard/row-actions"
-import { BANK_SUGGESTIONS, formatNomborAkaun } from "@/lib/kontraktor-input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { BANK_SUGGESTIONS, KATEGORI_KONTRAKTOR, formatNomborAkaun } from "@/lib/kontraktor-input"
 
-const EMPTY: KontraktorInput = { namaKontraktor: "", noVendor: "", namaAkaun: "", nomborAkaun: "", jenisBank: "" }
+const EMPTY: KontraktorInput = { namaKontraktor: "", noVendor: "", namaAkaun: "", nomborAkaun: "", jenisBank: "", kategoriKontrak: "" }
+
+/** Radix Select cannot hold "", so an unset Kategori Kontrak uses this value. */
+const NONE = "__none"
 
 async function readError(response: Response, fallback: string) {
   try {
@@ -78,7 +82,7 @@ export function KontraktorManager({ canEdit }: { canEdit: boolean }) {
     const q = query.trim().toLowerCase()
     if (!q) return items
     return items.filter((item) =>
-      [item.namaKontraktor, item.noVendor, item.namaAkaun, item.nomborAkaun, item.jenisBank].some((value) =>
+      [item.namaKontraktor, item.noVendor, item.namaAkaun, item.nomborAkaun, item.jenisBank, item.kategoriKontrak].some((value) =>
         value.toLowerCase().includes(q),
       ),
     )
@@ -145,6 +149,7 @@ export function KontraktorManager({ canEdit }: { canEdit: boolean }) {
                 { key: "namaAkaun", label: "Nama Akaun", width: 240 },
                 { key: "nomborAkaun", label: "Nombor Akaun", width: 180, toApi: (v) => v.replace(/[^\d-]/g, "") },
                 { key: "jenisBank", label: "Jenis Bank", width: 170, options: BANK_SUGGESTIONS },
+                { key: "kategoriKontrak", label: "Kategori Kontrak", width: 170, options: KATEGORI_KONTRAKTOR },
               ]}
             />
           </div>
@@ -182,6 +187,7 @@ export function KontraktorManager({ canEdit }: { canEdit: boolean }) {
                   <thead className="sticky top-0 z-10">
                     <tr>
                       <th>Nama Kontraktor</th>
+                      <th>Kategori Kontrak</th>
                       <th>No Vendor</th>
                       <th>Nama Akaun</th>
                       <th>Nombor Akaun</th>
@@ -197,6 +203,7 @@ export function KontraktorManager({ canEdit }: { canEdit: boolean }) {
                     {filtered.map((item) => (
                       <tr key={item.id} className="hover:bg-background-secondary-default">
                         <td className="text-body-semibold">{item.namaKontraktor}</td>
+                        <td className="text-text-secondary">{item.kategoriKontrak || <Dash />}</td>
                         <td className="tabular-nums">{item.noVendor || <Dash />}</td>
                         <td>{item.namaAkaun || <Dash />}</td>
                         <td className="tabular-nums">{formatNomborAkaun(item.nomborAkaun) || <Dash />}</td>
@@ -219,6 +226,7 @@ export function KontraktorManager({ canEdit }: { canEdit: boolean }) {
                 <li key={item.id} className="flex items-start gap-2 rounded-2xl border border-border-button-default p-3">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="text-body-semibold text-text-primary">{item.namaKontraktor}</span>
+                    {item.kategoriKontrak && <span className="text-caption-1-regular text-text-secondary">{item.kategoriKontrak}</span>}
                     {item.noVendor && <span className="text-caption-1-regular text-text-tertiary">Vendor: {item.noVendor}</span>}
                     {(item.nomborAkaun || item.jenisBank) && (
                       <span className="text-body-regular text-text-secondary tabular-nums">
@@ -290,6 +298,7 @@ export function KontraktorFormDialog({
             namaAkaun: editing.namaAkaun,
             nomborAkaun: editing.nomborAkaun,
             jenisBank: editing.jenisBank,
+            kategoriKontrak: editing.kategoriKontrak || "",
           }
         : EMPTY,
     )
@@ -349,9 +358,30 @@ export function KontraktorFormDialog({
             </Label>
             <Input id="kontraktor-nama" value={form.namaKontraktor} onChange={setField("namaKontraktor")} required />
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="kontraktor-vendor">No Vendor</Label>
-            <Input id="kontraktor-vendor" value={form.noVendor} onChange={setField("noVendor")} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="kontraktor-kategori">Kategori Kontrak</Label>
+              <Select
+                value={form.kategoriKontrak || NONE}
+                onValueChange={(value) => value && setForm((prev) => ({ ...prev, kategoriKontrak: value === NONE ? "" : value }))}
+              >
+                <SelectTrigger id="kontraktor-kategori">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Tiada</SelectItem>
+                  {KATEGORI_KONTRAKTOR.map((kategori) => (
+                    <SelectItem key={kategori} value={kategori}>
+                      {kategori}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="kontraktor-vendor">No Vendor</Label>
+              <Input id="kontraktor-vendor" value={form.noVendor} onChange={setField("noVendor")} />
+            </div>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="kontraktor-akaun-nama">Nama Akaun</Label>

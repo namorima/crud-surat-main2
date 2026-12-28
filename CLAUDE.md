@@ -85,6 +85,7 @@ The application uses a **dual-database architecture**:
 
 8. **`kontraktor`** - Contractor master data (vendor and bank details)
    - Columns: `id`, `nama_kontraktor` (unique, case-insensitive), `no_vendor`, `nama_akaun`, `nombor_akaun`, `jenis_bank`, `created_at`, `updated_at`
+   - `kategori_kontrak` (KPR | ANAK SYARIKAT | KONTRAK LUAR, optional, check constraint) from [add-kontraktor-kategori.sql](add-kontraktor-kategori.sql); options `KATEGORI_KONTRAKTOR` in [lib/kontraktor-input.ts](lib/kontraktor-input.ts), validated by `parseKontraktorInput()`. Tambah / Edit Kontraktor has a Kategori Kontrak Select (Tiada first) left of No Vendor; the list shows it (column after Nama Kontraktor, a line under the name on cards) and searches it; Mod Jadual has the column too
    - Created by [create-kontraktor.sql](create-kontraktor.sql); RLS enabled with no policies, so only the service role (API routes) can access it
    - Feeds the Nama Kontraktor dropdown in Kerja → Kontrak; renaming a contractor rewrites `kontrak.nama_kontraktor` and `bayaran.nama_kontraktor`
 
