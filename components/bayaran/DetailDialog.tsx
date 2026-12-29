@@ -137,6 +137,18 @@ function Field({ label, children, className }: { label: string; children: ReactN
 type Step = { label: string; date: string; pending: string; icon: IconComponent; extra?: ReactNode }
 
 /** Vertical timeline, newest step first (same order as before). */
+const HARI = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"]
+
+/** Day name of a DD/MM/YYYY (or YYYY-MM-DD) date, e.g. "Selasa"; "" when it cannot be read */
+export function hariOf(date: string) {
+  const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((date || "").trim())
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})/.exec((date || "").trim())
+  const [y, m, d] = dmy ? [+dmy[3], +dmy[2], +dmy[1]] : ymd ? [+ymd[1], +ymd[2], +ymd[3]] : [0, 0, 0]
+  if (!y) return ""
+  const when = new Date(Date.UTC(y, m - 1, d))
+  return when.getUTCMonth() === m - 1 && when.getUTCDate() === d ? HARI[when.getUTCDay()] : ""
+}
+
 function Timeline({ steps, cancelled, formatDate }: { steps: Step[]; cancelled: boolean; formatDate: (d: string) => string }) {
   return (
     <ol className="relative flex flex-col">
@@ -168,8 +180,9 @@ function Timeline({ steps, cancelled, formatDate }: { steps: Step[]; cancelled: 
             <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className={cx("text-body-medium", done ? "text-text-primary" : "text-text-secondary")}>{step.label}</span>
-                <span className={cx("text-caption-1-regular tabular-nums", done ? "text-text-primary" : "text-text-tertiary")}>
+                <span className={cx("flex flex-col items-end text-caption-1-regular tabular-nums", done ? "text-text-primary" : "text-text-tertiary")}>
                   {done ? formatDate(step.date) : step.pending}
+                  {done && hariOf(step.date) && <span className="text-text-tertiary">({hariOf(step.date)})</span>}
                 </span>
               </div>
               {step.extra}
