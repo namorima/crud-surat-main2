@@ -65,7 +65,7 @@ import { AddEditForm } from "@/components/bayaran/AddEditForm";
 import { BulkEditDialog } from "@/components/bayaran/BulkEditDialog";
 import { BayaranHeader } from "@/components/bayaran/BayaranHeader";
 import { toast } from "sonner";
-import { KEMAJUAN, LEBIH_5K, PIECERATE, WCP, bayaranFormErrors } from "@/types/bayaran-schema";
+import { KEMAJUAN, LEBIH_5K, PIECERATE, WCP, adaNoInvois, bayaranFormErrors } from "@/types/bayaran-schema";
 
 // Number of items per page
 const ITEMS_PER_PAGE = 15;
@@ -150,6 +150,7 @@ export default function BayaranPage() {
     bayaranKe: "",
     bayaranAkhir: false,
     noMigo: "",
+    noInvois: "",
     kategori: "",
     noKontrak: "",
     namaKontraktor: "",
@@ -992,6 +993,8 @@ export default function BayaranPage() {
         bayaranAkhir: fields.jenisBayaran === KEMAJUAN && fields.bayaranAkhir,
         // No MIGO (GR): KEMAJUAN only
         noMigo: fields.jenisBayaran === KEMAJUAN ? fields.noMigo.trim() : "",
+        // No Invois: KEMAJUAN, PIECERATE and LEBIH 5K only
+        noInvois: adaNoInvois(fields.jenisBayaran) ? fields.noInvois.trim() : "",
         user: user?.name || "Unknown",
       };
 
@@ -1036,6 +1039,7 @@ export default function BayaranPage() {
           bayaranKe: "",
           bayaranAkhir: false,
           noMigo: "",
+          noInvois: "",
           kategori: "",
           noKontrak: "",
           namaKontraktor: "",
@@ -1101,6 +1105,7 @@ export default function BayaranPage() {
       bayaranKe: bayaran.bayaranKe,
       bayaranAkhir: !!bayaran.bayaranAkhir,
       noMigo: bayaran.noMigo || "",
+      noInvois: bayaran.noInvois || "",
       kategori: bayaran.kategori,
       noKontrak: bayaran.noKontrak,
       namaKontraktor: bayaran.namaKontraktor || "",

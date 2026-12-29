@@ -5,8 +5,12 @@ import type { Kontrak } from "@/types/kontrak"
  * form: the kontrak's kerja, kawasan, contractor, No Kontrak / Vendor No,
  * PR and PO filled in; the other sections are left for each unit to fill.
  */
-export type SskData = Pick<Kontrak, "kerja" | "kawasan" | "namaKontraktor" | "noKontrak" | "noPr" | "tarikhMohonPr" | "noPo" | "tarikhTerimaPo"> & {
+export type SskData = Pick<Kontrak, "kerja" | "kawasan" | "namaKontraktor" | "noKontrak" | "noPr" | "tarikhMohonPr" | "noPo" | "tarikhTerimaPo" | "nilaiKontrak"> & {
   noVendor?: string
+  /** No MIGO (GR) of a Rekod Bayaran, filled into section 7 (from Rekod Bayaran only) */
+  noMigo?: string
+  /** Rekod Bayaran only: the row under KONTRAKTOR becomes NILAI BAYARAN with this amount */
+  nilaiBayaran?: number | null
 }
 
 /** YYYY-MM-DD → DD/MM/YYYY ("" stays ""). */
@@ -14,6 +18,12 @@ const ddmmyyyy = (iso: string) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "")
   return m ? `${m[3]}/${m[2]}/${m[1]}` : ""
 }
+
+/** RM 45,000.00; "" when the kontrak has no Nilai Kontrak. */
+export const sskNilai = (nilai: number | null | undefined) =>
+  nilai === null || nilai === undefined || !Number.isFinite(nilai)
+    ? ""
+    : `RM ${nilai.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 /** "Field : value" rows of the box; dots = a dotted line when there is no value. */
 type Row = { label: string; value?: string; dots?: boolean; bold?: boolean }
@@ -52,7 +62,7 @@ export function sskSections(data: SskData): Section[] {
         { label: "DATE", dots: true },
       ],
     },
-    { title: "7. UNTUK DI ISI OLEH PEMOHON", rows: [{ label: "MIGO NO./GR" }, { label: "DATE" }] },
+    { title: "7. UNTUK DI ISI OLEH PEMOHON", rows: [{ label: "MIGO NO./GR", value: filled(data.noMigo || "") }, { label: "DATE" }] },
     {
       title: "8. UNTUK DI ISI OLEH UNIT KEWANGAN",
       rows: [{ label: "INV/MIRO PEROLEHAN DOC NO.", dots: true }, { label: "TANDATANGAN" }, { label: "NAMA" }, { label: "DATE", dots: true }],
@@ -107,6 +117,16 @@ export async function downloadSskPdf(data: SskData) {
   doc.text("KONTRAKTOR :", 84.5, y, { align: "right" })
   doc.setFont("helvetica", "bold")
   doc.text((data.namaKontraktor || "").trim().toUpperCase(), 86.5, y)
+
+  // Nilai Kontrak under the contractor (a dotted line when the kontrak has none);
+  // from a Rekod Bayaran it is NILAI BAYARAN, the record's own amount
+  const dariBayaran = data.nilaiBayaran !== undefined
+  y += 4.5
+  doc.setFont("helvetica", "normal")
+  doc.text(dariBayaran ? "NILAI BAYARAN :" : "NILAI KONTRAK :", 84.5, y, { align: "right" })
+  const nilai = sskNilai(dariBayaran ? data.nilaiBayaran : data.nilaiKontrak)
+  if (nilai) doc.setFont("helvetica", "bold").text(nilai, 86.5, y)
+  else doc.text("........................................", 86.5, y)
 
   // The box holds sections 1-10; its left edge splits the titles from the fields
   const boxX = 86.8

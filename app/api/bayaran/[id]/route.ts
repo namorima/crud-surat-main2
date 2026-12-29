@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { updateBayaran, addAuditLog } from "@/lib/supabase-db"
 import { BAYARAN_AUDIT_FIELDS, diffRows, getActor } from "@/lib/audit"
-import { BayaranSchema, KONTRAKTOR_BY_NAME, LEBIH_5K } from "@/types/bayaran-schema"
+import { BayaranSchema, KONTRAKTOR_BY_NAME, adaNoInvois, LEBIH_5K } from "@/types/bayaran-schema"
 import { z } from "zod"
 import { supabaseAdmin } from "@/lib/supabase"
 
@@ -40,6 +40,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         validatedData.bayaranAkhir === undefined ? undefined : validatedData.jenisBayaran === "KEMAJUAN" && validatedData.bayaranAkhir,
       // Only a KEMAJUAN bayaran keeps No MIGO (GR) (left as is when not sent)
       noMigo: validatedData.noMigo === undefined || validatedData.jenisBayaran === "KEMAJUAN" ? validatedData.noMigo : "",
+      // No Invois: KEMAJUAN, PIECERATE and LEBIH 5K only (left as is when not sent)
+      noInvois: validatedData.noInvois === undefined || adaNoInvois(validatedData.jenisBayaran) ? validatedData.noInvois : "",
       // Only a KEMAJUAN bayaran keeps Wang Tahanan (left as is when not sent)
       wangTahanan:
         validatedData.wangTahanan === undefined || validatedData.jenisBayaran === "KEMAJUAN" ? validatedData.wangTahanan : "",

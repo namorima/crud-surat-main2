@@ -532,6 +532,7 @@ export async function getAllBayaran(): Promise<Bayaran[]> {
         wangTahanan: row.wang_tahanan || "",
         bayaranAkhir: !!row.bayaran_akhir,
         noMigo: row.no_migo || "",
+        noInvois: row.no_invois || "",
         suratBil: row.surat_bil ?? null,
         jenisBayaran: row.jenis_bayaran || "",
         kategori: row.kategori || "",
@@ -585,6 +586,7 @@ export async function addBayaran(bayaran: Omit<Bayaran, "id">, actor: Actor): Pr
         wang_tahanan: bayaran.wangTahanan || null,
         bayaran_akhir: !!bayaran.bayaranAkhir,
         no_migo: bayaran.noMigo?.trim() || null,
+        no_invois: bayaran.noInvois?.trim() || null,
         jenis_bayaran: bayaran.jenisBayaran || null,
         kategori: bayaran.kategori || null,
         no_kontrak: bayaran.noKontrak || null,
@@ -647,6 +649,7 @@ export async function updateBayaran(id: string, bayaran: Omit<Bayaran, "id">, ac
         ...(bayaran.wangTahanan !== undefined && { wang_tahanan: bayaran.wangTahanan || null }),
         ...(bayaran.bayaranAkhir !== undefined && { bayaran_akhir: !!bayaran.bayaranAkhir }),
         ...(bayaran.noMigo !== undefined && { no_migo: bayaran.noMigo.trim() || null }),
+        ...(bayaran.noInvois !== undefined && { no_invois: bayaran.noInvois.trim() || null }),
         ...(bayaran.jenisBayaran !== undefined && { jenis_bayaran: bayaran.jenisBayaran || null }),
         kategori: bayaran.kategori || null,
         no_kontrak: bayaran.noKontrak || null,
@@ -745,6 +748,7 @@ export async function getStatusLadangData() {
       .from("status_config")
       .select("*")
       .eq("kategori", "STATUS LADANG")
+      .order("urutan", { ascending: true, nullsFirst: false })
       .order("status")
 
     if (error) throw error
@@ -821,6 +825,9 @@ export async function getContractCategoryData() {
       status: string
       namaKontraktor: string
       noPo: string
+      tarikhTerimaPo: string
+      noPr: string
+      tarikhMohonPr: string
     }
     const kontrakInfoByKawasan: Record<string, Record<string, Info>> = {}
     const kontrakInfo: Record<string, Info> = {}
@@ -877,11 +884,17 @@ export async function getContractCategoryData() {
           status: "",
           namaKontraktor: "",
           noPo: "",
+          tarikhTerimaPo: "",
+          noPr: "",
+          tarikhMohonPr: "",
         })
         if (!info.kerja && row.kerja) info.kerja = row.kerja
         if (!info.kategori && kategori) info.kategori = kategori
         if (!info.namaKontraktor && namaKontraktor) info.namaKontraktor = namaKontraktor
         if (!info.noPo && row.no_po) info.noPo = String(row.no_po).trim()
+        if (!info.tarikhTerimaPo && row.tarikh_terima_po) info.tarikhTerimaPo = String(row.tarikh_terima_po)
+        if (!info.noPr && row.no_pr) info.noPr = String(row.no_pr).trim()
+        if (!info.tarikhMohonPr && row.tarikh_mohon_pr) info.tarikhMohonPr = String(row.tarikh_mohon_pr)
         // Rows of one kontrak share the status; AKTIF wins if any row has it
         const status = row.status || "AKTIF"
         if (!info.status || status === "AKTIF") info.status = status
@@ -1428,6 +1441,7 @@ export async function getStatusBayaranData() {
       .from("status_config")
       .select("*")
       .eq("kategori", "STATUS BAYARAN")
+      .order("urutan", { ascending: true, nullsFirst: false })
       .order("status")
 
     if (error) throw error

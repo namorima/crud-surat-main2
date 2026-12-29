@@ -1,11 +1,13 @@
 "use client"
 
-import type { ComponentType, ReactNode } from "react"
+import { useState, type ComponentType, type ReactNode } from "react"
+import { toast } from "sonner"
 import {
   RiCheckLine,
   RiCloseLine,
   RiDeleteBinLine,
   RiEditLine,
+  RiFileDownloadLine,
   RiFileEditLine,
   RiInboxArchiveLine,
   RiLoader4Line,
@@ -38,7 +40,66 @@ import { StageDots, isBayaranBatal, isBayaranHold, isBayaranSelesai } from "@/co
 type IconComponent = ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>
 
 /** Kerja and nilai of the record's kontrak, from /api/bayaran-form-data `kontrakInfo`. */
-export type KontrakInfo = { kerja: string; nilaiKontrak: number | null }
+export type KontrakInfo = {
+  kerja: string
+  nilaiKontrak: number | null
+  /** For the Borang SSK (YYYY-MM-DD dates) */
+  noPo?: string
+  tarikhTerimaPo?: string
+  noPr?: string
+  tarikhMohonPr?: string
+}
+
+/**
+ * Borang SSK of a KEMAJUAN Rekod Bayaran: the kontrak's details (from `kontrakInfo`),
+ * Vendor No from Kerja → Kontraktor and the record's No MIGO (GR) in section 7.
+ */
+function SskButton({ bayaran, kontrakInfo }: { bayaran: Bayaran; kontrakInfo?: KontrakInfo }) {
+  const [busy, setBusy] = useState(false)
+  const download = async () => {
+    setBusy(true)
+    try {
+      let noVendor = ""
+      const nama = (bayaran.namaKontraktor || "").trim()
+      if (nama) {
+        const response = await fetch(`/api/kontraktor/maklumat?nama=${encodeURIComponent(nama)}`).catch(() => null)
+        if (response?.ok) noVendor = ((await response.json()) as { noVendor?: string }).noVendor || ""
+      }
+      const { downloadSskPdf } = await import("@/lib/ssk-pdf")
+      await downloadSskPdf({
+        kerja: kontrakInfo?.kerja || "",
+        kawasan: bayaran.daripada || "",
+        namaKontraktor: nama,
+        noKontrak: bayaran.noKontrak || "",
+        nilaiKontrak: kontrakInfo?.nilaiKontrak ?? null,
+        noPr: kontrakInfo?.noPr || "",
+        tarikhMohonPr: kontrakInfo?.tarikhMohonPr || "",
+        noPo: kontrakInfo?.noPo || "",
+        tarikhTerimaPo: kontrakInfo?.tarikhTerimaPo || "",
+        noVendor,
+        noMigo: (bayaran.noMigo || "").trim(),
+        nilaiBayaran: nilaiOf(bayaran.nilaiBayaran),
+      })
+    } catch (error) {
+      console.error("Error generating SSK:", error)
+      toast.error("Gagal menyediakan Borang SSK")
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={download}
+      disabled={busy}
+      aria-label="Download Borang SSK (PDF)"
+      title="Download Borang SSK (PDF)"
+      className="motion-press inline-flex size-7 cursor-pointer items-center justify-center rounded-lg text-foreground-icon-secondary outline-none transition-colors hover:bg-background-secondary-hover hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring disabled:cursor-wait disabled:opacity-60"
+    >
+      {busy ? <RiLoader4Line className="size-4.5 animate-spin" aria-hidden /> : <RiFileDownloadLine className="size-4.5" aria-hidden />}
+    </button>
+  )
+}
 
 interface DetailDialogProps {
   showDetailDialog: boolean
@@ -76,6 +137,18 @@ function Field({ label, children, className }: { label: string; children: ReactN
 type Step = { label: string; date: string; pending: string; icon: IconComponent; extra?: ReactNode }
 
 /** Vertical timeline, newest step first (same order as before). */
+const HARI = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"]
+
+/** Day name of a DD/MM/YYYY (or YYYY-MM-DD) date, e.g. "Selasa"; "" when it cannot be read */
+export function hariOf(date: string) {
+  const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((date || "").trim())
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})/.exec((date || "").trim())
+  const [y, m, d] = dmy ? [+dmy[3], +dmy[2], +dmy[1]] : ymd ? [+ymd[1], +ymd[2], +ymd[3]] : [0, 0, 0]
+  if (!y) return ""
+  const when = new Date(Date.UTC(y, m - 1, d))
+  return when.getUTCMonth() === m - 1 && when.getUTCDate() === d ? HARI[when.getUTCDay()] : ""
+}
+
 function Timeline({ steps, cancelled, formatDate }: { steps: Step[]; cancelled: boolean; formatDate: (d: string) => string }) {
   return (
     <ol className="relative flex flex-col">
@@ -107,8 +180,9 @@ function Timeline({ steps, cancelled, formatDate }: { steps: Step[]; cancelled: 
             <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className={cx("text-body-medium", done ? "text-text-primary" : "text-text-secondary")}>{step.label}</span>
-                <span className={cx("text-caption-1-regular tabular-nums", done ? "text-text-primary" : "text-text-tertiary")}>
+                <span className={cx("flex flex-col items-end text-caption-1-regular tabular-nums", done ? "text-text-primary" : "text-text-tertiary")}>
                   {done ? formatDate(step.date) : step.pending}
+                  {done && hariOf(step.date) && <span className="text-text-tertiary">({hariOf(step.date)})</span>}
                 </span>
               </div>
               {step.extra}
@@ -119,6 +193,15 @@ function Timeline({ steps, cancelled, formatDate }: { steps: Step[]; cancelled: 
     </ol>
   )
 }
+
+/** "29,952.00" / "RM 29952" → 29952; null when empty or not a number */
+const nilaiOf = (value: unknown) => {
+  const text = String(value ?? "").replace(/[^\d.-]/g, "")
+  const n = text ? Number(text) : NaN
+  return Number.isFinite(n) ? n : null
+}
+
+const isKemajuan = (b: Bayaran) => (b.jenisBayaran || "").trim().toUpperCase() === "KEMAJUAN"
 
 /** "Detail Rekod Bayaran": compact BoardUI view with Tutup / Edit / Share / Padam. */
 export function DetailDialog({
@@ -220,9 +303,11 @@ export function DetailDialog({
                 HOLD / KIV
               </Chip>
             )}
-            {b && !readOnly && canViewAudit(user) && (
-              <span className="ms-auto">
-                <AuditButton type="bayaran" id={b.id} title={`Rekod Bayaran #${b.ids ?? b.id}`} />
+            {b && !readOnly && (isKemajuan(b) || canViewAudit(user)) && (
+              <span className="ms-auto flex items-center gap-1">
+                {/* Borang SSK: KEMAJUAN only, left of the audit (clock) button */}
+                {isKemajuan(b) && <SskButton bayaran={b} kontrakInfo={kontrakInfo} />}
+                {canViewAudit(user) && <AuditButton type="bayaran" id={b.id} title={`Rekod Bayaran #${b.ids ?? b.id}`} />}
               </span>
             )}
           </div>
@@ -276,6 +361,7 @@ export function DetailDialog({
                     )}
                   </Field>
                   <Field label="No Kontrak">{b.noKontrak || "-"}</Field>
+                  {b.noInvois && <Field label="No Invois" className="col-span-2">{b.noInvois}</Field>}
                   {b.noMigo && <Field label="No MIGO (GR)" className="col-span-2">{b.noMigo}</Field>}
                   <Field label="Nama Kontraktor" className="col-span-2">
                     {b.namaKontraktor || "-"}

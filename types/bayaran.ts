@@ -13,6 +13,8 @@ export type Bayaran = {
   wangTahanan?: string
   /** No MIGO (GR), KEMAJUAN only; "" when none */
   noMigo?: string
+  /** No Invois: KEMAJUAN, PIECERATE and LEBIH 5K only; "" when none */
+  noInvois?: string
   /** "Akhir": the last kemajuan payment; only for KEMAJUAN */
   bayaranAkhir?: boolean
   /** BIL of the surat this record answers ("Respon To Bayaran"); null otherwise */
