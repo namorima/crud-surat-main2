@@ -504,7 +504,10 @@ export function AddEditForm({
                   />
                 </Field>
               )}
+            </Section>
 
+            <div className="flex flex-col gap-3 md:gap-4">
+              {/* Kategori / No Kontrak (or Nama Kontraktor for LEBIH 5K / PIECERATE), above Proses Ladang */}
               {isLebih5k ? (
                 // LEBIH 5K: Kategori and No Kontrak are hidden (and cleared); the
                 // contractor comes from the whole Kontraktor list, with search
@@ -618,9 +621,7 @@ export function AddEditForm({
                   </Field>
                 </div>
               )}
-            </Section>
 
-            <div className="flex flex-col gap-3 md:gap-4">
               <Section step={2} title="Proses Ladang">
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Status Ladang">
