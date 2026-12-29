@@ -16,7 +16,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/base/checkbox/checkbox"
 import { bayaranKategoriChip } from "@/lib/ui-status"
-import { JENIS_BAYARAN, KEMAJUAN, LEBIH_5K, PIECERATE, WCP } from "@/types/bayaran-schema"
+import { JENIS_BAYARAN, KEMAJUAN, LEBIH_5K, PIECERATE, WCP, adaNoInvois } from "@/types/bayaran-schema"
 import { cx } from "@/utils/cx"
 import { hasPermission } from "@/lib/rbac"
 import { KawasanFormDialog } from "@/components/tetapan/KawasanManager"
@@ -72,6 +72,7 @@ const EMPTY_FORM = {
   bayaranKe: "",
   bayaranAkhir: false,
   noMigo: "",
+  noInvois: "",
   kategori: "",
   noKontrak: "",
   namaKontraktor: "",
@@ -473,6 +474,21 @@ export function AddEditForm({
                   </div>
                 )}
               </div>
+
+              {/* No Invois: KEMAJUAN, PIECERATE and LEBIH 5K only; other jenis hide it (and the value is not saved) */}
+              {adaNoInvois(formData.jenisBayaran) && (
+                <Field label="No Invois" htmlFor="noInvois">
+                  <Input
+                    id="noInvois"
+                    value={formData.noInvois || ""}
+                    onChange={(e) => setFormData((prev: any) => ({ ...prev, noInvois: e.target.value }))}
+                    placeholder="Contoh: INV-2026-001"
+                    autoComplete="off"
+                    maxLength={50}
+                    disabled={locked}
+                  />
+                </Field>
+              )}
 
               {/* No MIGO (GR): KEMAJUAN only; other jenis hide it (and the value is not saved) */}
               {canWangTahanan && (
