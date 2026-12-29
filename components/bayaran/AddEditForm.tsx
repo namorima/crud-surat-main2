@@ -475,6 +475,9 @@ export function AddEditForm({
                 )}
               </div>
 
+              {/* No Invois | No MIGO (GR) side by side; one alone takes the whole row */}
+              {(adaNoInvois(formData.jenisBayaran) || canWangTahanan) && (
+              <div className={cx("grid gap-3", adaNoInvois(formData.jenisBayaran) && canWangTahanan ? "grid-cols-2" : "grid-cols-1")}>
               {/* No Invois: KEMAJUAN, PIECERATE and LEBIH 5K only; other jenis hide it (and the value is not saved) */}
               {adaNoInvois(formData.jenisBayaran) && (
                 <Field label="No Invois" htmlFor="noInvois">
@@ -482,7 +485,7 @@ export function AddEditForm({
                     id="noInvois"
                     value={formData.noInvois || ""}
                     onChange={(e) => setFormData((prev: any) => ({ ...prev, noInvois: e.target.value }))}
-                    placeholder="Contoh: INV-2026-001"
+                    placeholder="Cth: INV-2026-001"
                     autoComplete="off"
                     maxLength={50}
                     disabled={locked}
@@ -497,12 +500,14 @@ export function AddEditForm({
                     id="noMigo"
                     value={formData.noMigo || ""}
                     onChange={(e) => setFormData((prev: any) => ({ ...prev, noMigo: e.target.value }))}
-                    placeholder="Contoh: 5000123456"
+                    placeholder="Cth: 5000123456"
                     autoComplete="off"
                     maxLength={50}
                     disabled={locked}
                   />
                 </Field>
+              )}
+              </div>
               )}
             </Section>
 
