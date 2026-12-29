@@ -361,6 +361,7 @@ export function DetailDialog({
                     )}
                   </Field>
                   <Field label="No Kontrak">{b.noKontrak || "-"}</Field>
+                  {b.noInvois && <Field label="No Invois" className="col-span-2">{b.noInvois}</Field>}
                   {b.noMigo && <Field label="No MIGO (GR)" className="col-span-2">{b.noMigo}</Field>}
                   <Field label="Nama Kontraktor" className="col-span-2">
                     {b.namaKontraktor || "-"}

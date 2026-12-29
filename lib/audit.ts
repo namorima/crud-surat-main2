@@ -52,6 +52,7 @@ export const BAYARAN_AUDIT_FIELDS: Record<string, string> = {
   wang_tahanan: "Wang Tahanan",
   bayaran_akhir: "Bayaran Akhir",
   no_migo: "No MIGO (GR)",
+  no_invois: "No Invois",
   jenis_bayaran: "Jenis Bayaran",
   kategori: "Kategori",
   no_kontrak: "No Kontrak",

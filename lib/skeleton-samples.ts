@@ -41,6 +41,7 @@ export const SAMPLE_BAYARAN: Bayaran[] = Array.from({ length: 12 }, (_, i) => {
     wangTahanan: "",
     bayaranAkhir: false,
     noMigo: "",
+    noInvois: "",
     suratBil: null,
     kategori: KATEGORI[i % KATEGORI.length],
     noKontrak: `K${pad(i % 5)}/26`,
