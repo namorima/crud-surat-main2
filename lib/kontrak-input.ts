@@ -17,9 +17,13 @@ export const AKTIF_TANPA_PO = "Status AKTIF hanya boleh dipilih selepas No Purch
  * AKTIF needs a No PO. A kontrak that was already AKTIF before this rule
  * (previousStatus AKTIF) may stay AKTIF without one.
  */
-export function aktifTanpaPo(input: { status: string; noPo: string }, previousStatus?: string | null): boolean {
-  return input.status === "AKTIF" && !input.noPo.trim() && previousStatus !== "AKTIF"
+export function aktifTanpaPo(input: { status: string; noPo: string; holdPo?: boolean }, previousStatus?: string | null): boolean {
+  // HOLD PO lets the kontrak be AKTIF before the PO arrives
+  return input.status === "AKTIF" && !input.noPo.trim() && !input.holdPo && previousStatus !== "AKTIF"
 }
+
+/** A HOLD PO kontrak still waiting for its No PO: the list and form show "Perlu update No PO". */
+export const perluUpdatePo = (k: { holdPo?: boolean; noPo?: string }) => !!k.holdPo && !(k.noPo || "").trim()
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -94,6 +98,7 @@ export function parseKontrakInput(body: any): KontrakInput | string {
     nilaiKontrak: parseNilai(body?.nilaiKontrak),
     wcp: parseNilai(body?.wcp),
     wcpDikecualikan: body?.wcpDikecualikan === true || String(body?.wcpDikecualikan ?? "").trim().toLowerCase() === "true",
+    holdPo: body?.holdPo === true || String(body?.holdPo ?? "").trim().toLowerCase() === "true",
     vo: parseNilai(body?.vo),
     eot: [],
     status: (text(body?.status).toUpperCase() || "AKTIF") as KontrakStatus,
@@ -106,7 +111,9 @@ export function parseKontrakInput(body: any): KontrakInput | string {
     if (!input.noPr) return "No Purchase Requisition (PR) wajib diisi bagi status MOHON PR"
     if (!input.tarikhMohonPr) return "Tarikh Mohon PR wajib diisi bagi status MOHON PR"
   }
-  if (isKeluarPo(input.status)) {
+  // HOLD PO ends once the No PO is in
+  if (input.noPo) input.holdPo = false
+  if (isKeluarPo(input.status) && !input.holdPo) {
     if (!input.noPo) return "No Purchase Order (PO) wajib diisi bagi status KELUAR PO"
     if (!input.tarikhTerimaPo) return "Tarikh Terima PO wajib diisi bagi status KELUAR PO"
   }

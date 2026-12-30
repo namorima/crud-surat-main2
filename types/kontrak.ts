@@ -27,6 +27,8 @@ export interface Kontrak {
   wcp: number | null
   /** WCP dikecualikan: no Wang Cagaran Prestasi for this kontrak (wcp is then null) */
   wcpDikecualikan: boolean
+  /** HOLD PO: the PO is held up, so the kontrak may be AKTIF without a No PO ("Perlu update No PO"); cleared once a No PO is saved */
+  holdPo: boolean
   /** Arahan Perubahan (VO) value in RM, or null when none */
   vo: number | null
   /** Sambung Masa (EOT): each extension's number and date (YYYY-MM-DD), by kali */
