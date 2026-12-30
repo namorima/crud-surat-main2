@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { RiAddLine, RiArrowDownSLine, RiArrowUpDownLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiFileDownloadLine, RiFileExcel2Line, RiLoader4Line, RiRefreshLine, RiSearchLine, RiTableLine } from "@remixicon/react"
 import { IconTip } from "@/components/shared/icon-tip"
@@ -123,8 +123,36 @@ function FormSection({ title, children }: { title: string; children: React.React
   )
 }
 
-/** An RM amount typed as text; tidied to "1,234.50" when the field is left. */
+/**
+ * Live RM format while typing: "124000.5" → "124,000.5". Only digits and one dot
+ * are kept, at most 2 decimals; the ".00" is added when the field is left.
+ */
+function formatRmLive(raw: string): string {
+  const clean = raw.replace(/[^\d.]/g, "")
+  const dot = clean.indexOf(".")
+  const intPart = (dot === -1 ? clean : clean.slice(0, dot)).replace(/^0+(?=\d)/, "")
+  const decPart = dot === -1 ? null : clean.slice(dot + 1).replace(/\./g, "").slice(0, 2)
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+  return decPart === null ? grouped : `${grouped || "0"}.${decPart}`
+}
+
+/** An RM amount formatted as it is typed ("124,000.00"); tidied to two decimals when the field is left. */
 function RmInput({ id, value, onChange, disabled }: { id: string; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  const ref = useRef<HTMLInputElement>(null)
+  // caret kept after the same number of digits / dot once commas move
+  const caret = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || caret.current === null || document.activeElement !== el) return
+    let seen = 0
+    let pos = 0
+    while (pos < el.value.length && seen < caret.current) {
+      if (/[\d.]/.test(el.value[pos])) seen++
+      pos++
+    }
+    el.setSelectionRange(pos, pos)
+    caret.current = null
+  }, [value])
   return (
     <div className="relative">
       <span className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-body-medium text-text-tertiary">RM</span>
@@ -132,8 +160,14 @@ function RmInput({ id, value, onChange, disabled }: { id: string; value: string;
         id={id}
         inputMode="decimal"
         autoComplete="off"
+        ref={ref}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => {
+          const raw = e.target.value
+          const at = e.target.selectionStart ?? raw.length
+          caret.current = raw.slice(0, at).replace(/[^\d.]/g, "").length
+          onChange(formatRmLive(raw))
+        }}
         onBlur={() => {
           const n = parseNilai(value)
           if (n !== null && !Number.isNaN(n)) onChange(formatNilai(n))
