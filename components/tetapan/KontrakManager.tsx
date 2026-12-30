@@ -36,7 +36,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { RowActions } from "@/components/dashboard/row-actions"
 import { bayaranKategoriChip } from "@/lib/ui-status"
 import { cx } from "@/utils/cx"
-import { AKTIF_TANPA_PO, JENIS_KERJA, JENIS_KERJA_SEBUTHARGA, KONTRAK_KATEGORI, KONTRAK_STATUS, aktifTanpaPo, isKeluarPo, isMohonPr, isPiecerate, isSebutharga, jenisKerjaFor, kontrakNoKey, nomborBertindih, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
+import { AKTIF_TANPA_PO, JENIS_KERJA, JENIS_KERJA_SEBUTHARGA, KONTRAK_KATEGORI, KONTRAK_STATUS, aktifTanpaPo, isKeluarPo, perluUpdatePo, isMohonPr, isPiecerate, isSebutharga, jenisKerjaFor, kontrakNoKey, nomborBertindih, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
 import { FormField, dialogBodyClass, dialogFooterClass, dialogFrameClass, dialogHeaderClass } from "@/components/dashboard/form-field"
 import { KontraktorFormDialog } from "@/components/tetapan/KontraktorManager"
 import { KawasanFormDialog } from "@/components/tetapan/KawasanManager"
@@ -68,10 +68,21 @@ const EMPTY: KontrakForm = {
   nilaiKontrak: "",
   wcp: "",
   wcpDikecualikan: false,
+  holdPo: false,
   vo: "",
   eot: EMPTY_EOT,
   // A new kontrak starts at MOHON PR: AKTIF needs a No PO
   status: "MOHON PR",
+}
+
+/** HOLD PO without a No PO yet: red "!" and the reminder */
+function PerluUpdatePo({ className }: { className?: string }) {
+  return (
+    <span className={cx("inline-flex items-center gap-1 text-caption-1-medium text-text-destructive", className)}>
+      <RiErrorWarningLine className="size-4 shrink-0" aria-hidden />
+      Perlu update No PO
+    </span>
+  )
 }
 
 /** Only AKTIF contracts are offered in Tambah Rekod Bayaran, so only the others get a chip. */
@@ -217,8 +228,12 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
   // MOHON PR has no No Kontrak yet; it asks for the PR. KELUAR PO asks for the PO.
   const mohonPr = isMohonPr(form.status)
   const keluarPo = isKeluarPo(form.status)
-  // AKTIF needs a No PO, unless the kontrak was AKTIF already
-  const aktifLocked = aktifTanpaPo({ status: "AKTIF", noPo: form.noPo }, editing?.status)
+  // The PO box shows at KELUAR PO, and at AKTIF while HOLD PO waits for the No PO
+  const showPo = keluarPo || (form.status === "AKTIF" && form.holdPo)
+  // HOLD PO: No PO / Tarikh Terima PO may wait
+  const poWajib = keluarPo && !form.holdPo
+  // AKTIF needs a No PO, unless the kontrak was AKTIF already or HOLD PO is ticked
+  const aktifLocked = aktifTanpaPo({ status: "AKTIF", noPo: form.noPo, holdPo: form.holdPo }, editing?.status)
   // The same No Kontrak (ignoring spaces and case) already in this kawasan, other than the row being edited
   const duplicateNo = useMemo(() => {
     const key = kontrakNoKey(form.noKontrak)
@@ -386,6 +401,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       nilaiKontrak: item.nilaiKontrak === null ? "" : formatNilai(item.nilaiKontrak),
       wcp: item.wcp === null ? "" : formatNilai(item.wcp),
       wcpDikecualikan: item.wcpDikecualikan,
+      holdPo: item.holdPo,
       vo: item.vo === null ? "" : formatNilai(item.vo),
       eot: item.eot.length ? item.eot.map((e) => ({ kali: String(e.kali), tarikh: e.tarikh })) : EMPTY_EOT,
       status: item.status,
@@ -433,11 +449,11 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
       toast.error("Tarikh Mohon PR wajib diisi bagi status MOHON PR")
       return
     }
-    if (keluarPo && !form.noPo.trim()) {
+    if (poWajib && !form.noPo.trim()) {
       toast.error("No Purchase Order (PO) wajib diisi bagi status KELUAR PO")
       return
     }
-    if (keluarPo && !form.tarikhTerimaPo) {
+    if (poWajib && !form.tarikhTerimaPo) {
       toast.error("Tarikh Terima PO wajib diisi bagi status KELUAR PO")
       return
     }
@@ -720,6 +736,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                             {item.noPr && <> · PR {item.noPr}</>}
                             {item.noPo && <> · PO {item.noPo}</>}
                           </span>
+                          {perluUpdatePo(item) && <PerluUpdatePo className="mt-0.5" />}
                         </td>
                         <td className="max-w-[320px]">
                           {item.kerja ? (
@@ -803,6 +820,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                         <span className="shrink-0 text-body-semibold text-text-primary tabular-nums">RM {formatNilai(item.nilaiKontrak)}</span>
                       )}
                     </div>
+                    {perluUpdatePo(item) && <PerluUpdatePo />}
                     {item.kerja && <span className="line-clamp-2 text-body-regular text-text-secondary">{item.kerja}</span>}
                     <span className="truncate text-caption-1-regular text-text-tertiary">
                       {[item.kawasan, item.noPr && `PR ${item.noPr}`, item.noPo && `PO ${item.noPo}`, item.jenisKerja, item.wcpDikecualikan ? "WCP dikecualikan" : item.wcp !== null && `WCP RM ${formatNilai(item.wcp)}`, item.vo !== null && `VO RM ${formatNilai(item.vo)}`]
@@ -903,7 +921,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                           <IconTip
                             label={
                               aktifLocked
-                                ? "AKTIF selepas No PO diisi. Tidak dipaparkan di Tambah Rekod Bayaran."
+                                ? "AKTIF selepas No PO diisi (atau tick HOLD PO). Tidak dipaparkan di Tambah Rekod Bayaran."
                                 : "Tidak dipaparkan di Tambah Rekod Bayaran; rekod sedia ada tidak berubah."
                             }
                           >
@@ -1036,15 +1054,15 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                   </div>
                 </FormSection>
               )}
-              {keluarPo && (
+              {showPo && (
                 <FormSection title="Purchase Order (PO)">
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <FormField label="No Purchase Order (PO)" htmlFor="kontrak-po" required>
+                    <FormField label="No Purchase Order (PO)" htmlFor="kontrak-po" required={poWajib}>
                       <Input
                         id="kontrak-po"
                         value={form.noPo}
                         onChange={setField("noPo")}
-                        required
+                        required={poWajib}
                         autoComplete="off"
                         aria-invalid={!!poClash}
                         className={cx(poClash && "ring-2 ring-border-error-default")}
@@ -1055,9 +1073,25 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                         </p>
                       )}
                     </FormField>
-                    <FormField label="Tarikh Terima PO" htmlFor="kontrak-tarikh-po" required>
-                      <Input id="kontrak-tarikh-po" type="date" value={form.tarikhTerimaPo} onChange={setField("tarikhTerimaPo")} required />
+                    <FormField label="Tarikh Terima PO" htmlFor="kontrak-tarikh-po" required={poWajib}>
+                      <Input id="kontrak-tarikh-po" type="date" value={form.tarikhTerimaPo} onChange={setField("tarikhTerimaPo")} required={poWajib} />
                     </FormField>
+                  </div>
+                  {/* HOLD PO: the kontrak may go AKTIF before its No PO; unticked once a No PO is saved */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Checkbox
+                      id="kontrak-hold-po"
+                      isSelected={form.holdPo}
+                      isDisabled={!!form.noPo.trim()}
+                      onChange={(checked) => setForm((prev) => ({ ...prev, holdPo: checked }))}
+                    >
+                      <span className="whitespace-nowrap">HOLD PO</span>
+                    </Checkbox>
+                    {perluUpdatePo(form) ? (
+                      <PerluUpdatePo />
+                    ) : (
+                      !form.noPo.trim() && <span className="text-caption-1-regular text-text-tertiary">Tick jika PO tertangguh; Status AKTIF boleh dipilih.</span>
+                    )}
                   </div>
                 </FormSection>
               )}
