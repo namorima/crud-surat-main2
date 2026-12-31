@@ -36,7 +36,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { RowActions } from "@/components/dashboard/row-actions"
 import { bayaranKategoriChip } from "@/lib/ui-status"
 import { cx } from "@/utils/cx"
-import { AKTIF_TANPA_PO, JENIS_KERJA, JENIS_KERJA_SEBUTHARGA, KONTRAK_KATEGORI, KONTRAK_STATUS, aktifTanpaPo, isKeluarPo, perluUpdatePo, isMohonPr, isPiecerate, isSebutharga, jenisKerjaFor, kontrakNoKey, nomborBertindih, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
+import { AKTIF_TANPA_PO, JENIS_KERJA, JENIS_KERJA_SEBUTHARGA, KONTRAK_KATEGORI, KONTRAK_STATUS, aktifTanpaPo, kontrakStatusFor, isKeluarPo, perluUpdatePo, isMohonPr, isPiecerate, isSebutharga, jenisKerjaFor, kontrakNoKey, nomborBertindih, parseNilai, tahunFromTarikh } from "@/lib/kontrak-input"
 import { FormField, dialogBodyClass, dialogFooterClass, dialogFrameClass, dialogHeaderClass } from "@/components/dashboard/form-field"
 import { KontraktorFormDialog } from "@/components/tetapan/KontraktorManager"
 import { KawasanFormDialog } from "@/components/tetapan/KawasanManager"
@@ -267,7 +267,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
   // HOLD PO: No PO / Tarikh Terima PO may wait
   const poWajib = keluarPo && !form.holdPo
   // AKTIF needs a No PO, unless the kontrak was AKTIF already or HOLD PO is ticked
-  const aktifLocked = aktifTanpaPo({ status: "AKTIF", noPo: form.noPo, holdPo: form.holdPo }, editing?.status)
+  const aktifLocked = aktifTanpaPo({ status: "AKTIF", noPo: form.noPo, holdPo: form.holdPo, kategori: form.kategori }, editing?.status)
   // The same No Kontrak (ignoring spaces and case) already in this kawasan, other than the row being edited
   const duplicateNo = useMemo(() => {
     const key = kontrakNoKey(form.noKontrak)
@@ -979,7 +979,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {KONTRAK_STATUS.map((value) => (
+                        {kontrakStatusFor(form.kategori).map((value) => (
                           <SelectItem key={value} value={value} disabled={value === "AKTIF" && aktifLocked}>
                             {value}
                             {value === "AKTIF" && aktifLocked && <span className="text-text-tertiary"> · perlu No PO</span>}
@@ -1000,7 +1000,10 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                             isSebutharga(kategori) && !jenisKerjaFor(kategori).includes(prev.jenisKerja)
                               ? JENIS_KERJA_SEBUTHARGA[0]
                               : prev.jenisKerja
-                          return { ...prev, kategori, jenisKerja, noKontrak: isPiecerate(kategori) ? "" : prev.noKontrak }
+                          // PIECERATE has no PR / PO steps: MOHON PR / KELUAR PO become AKTIF
+                          const piece = isPiecerate(kategori)
+                          const status = piece && !kontrakStatusFor(kategori).includes(prev.status) ? "AKTIF" : prev.status
+                          return { ...prev, kategori, jenisKerja, status, holdPo: piece ? false : prev.holdPo, noKontrak: piece ? "" : prev.noKontrak }
                         })
                       }
                     >
