@@ -17,10 +17,17 @@ export const AKTIF_TANPA_PO = "Status AKTIF hanya boleh dipilih selepas No Purch
  * AKTIF needs a No PO. A kontrak that was already AKTIF before this rule
  * (previousStatus AKTIF) may stay AKTIF without one.
  */
-export function aktifTanpaPo(input: { status: string; noPo: string; holdPo?: boolean }, previousStatus?: string | null): boolean {
-  // HOLD PO lets the kontrak be AKTIF before the PO arrives
-  return input.status === "AKTIF" && !input.noPo.trim() && !input.holdPo && previousStatus !== "AKTIF"
+export function aktifTanpaPo(
+  input: { status: string; noPo: string; holdPo?: boolean; kategori?: string | null },
+  previousStatus?: string | null,
+): boolean {
+  // HOLD PO lets the kontrak be AKTIF before the PO arrives; PIECERATE has no PR / PO at all
+  return input.status === "AKTIF" && !input.noPo.trim() && !input.holdPo && !isPiecerate(input.kategori) && previousStatus !== "AKTIF"
 }
+
+/** A PIECERATE kontrak skips the PR / PO steps: MOHON PR and KELUAR PO are not offered. */
+export const kontrakStatusFor = (kategori?: string | null): readonly KontrakStatus[] =>
+  isPiecerate(kategori) ? KONTRAK_STATUS.filter((s) => !isMohonPr(s) && !isKeluarPo(s)) : KONTRAK_STATUS
 
 /** A HOLD PO kontrak still waiting for its No PO: the list and form show "Perlu update No PO". */
 export const perluUpdatePo = (k: { holdPo?: boolean; noPo?: string }) => !!k.holdPo && !(k.noPo || "").trim()
@@ -105,6 +112,9 @@ export function parseKontrakInput(body: any): KontrakInput | string {
   }
   if (!input.kawasan) return "Kawasan wajib diisi"
   if (!KONTRAK_STATUS.includes(input.status)) return `Status tidak sah: ${input.status}`
+  if (isPiecerate(input.kategori) && !kontrakStatusFor(input.kategori).includes(input.status)) {
+    return "Kategori PIECERATE tidak menggunakan status MOHON PR atau KELUAR PO"
+  }
   if (isMohonPr(input.status)) {
     // No Kontrak comes later: MOHON PR asks for the PR instead
     input.noKontrak = ""
