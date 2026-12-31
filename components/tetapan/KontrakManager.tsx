@@ -1134,6 +1134,8 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
               )}
             </div>
 
+              {/* PIECERATE has no nilai / tempoh kontrak: the card is hidden (values kept) */}
+              {!piecerate && (
               <FormSection title="Nilai & Tempoh">
                 <div className="grid grid-cols-2 gap-3">
                   <FormField label="Nilai Kontrak" htmlFor="kontrak-nilai" className="col-span-2 sm:col-span-1">
@@ -1173,6 +1175,7 @@ export function KontrakManager({ canEdit }: { canEdit: boolean }) {
                   </FormField>
                 </div>
               </FormSection>
+              )}
 
               <FormSection title="Kerja & Kontraktor">
                 <FormField label="Kerja" htmlFor="kontrak-kerja">
